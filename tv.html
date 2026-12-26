@@ -24,7 +24,7 @@
   <div class="qr-box"><div id="qrcode"></div><div class="qr-label">Scan to confess</div></div>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getDatabase, ref, onChildAdded } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { getDatabase, ref, onChildAdded, onChildRemoved } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     const firebaseConfig = {
       apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
       authDomain: "nye-anoyn-confessions.firebaseapp.com",
@@ -37,18 +37,31 @@
     const guestUrl = new URL("index.html", window.location.href).href;
     if (typeof QRCode !== "undefined") new QRCode(document.getElementById("qrcode"), { text: guestUrl, width: 120, height: 120 });
     const stage = document.getElementById("stage"), quoteEl = document.getElementById("quote"), tagEl = document.getElementById("tag"), totalEl = document.getElementById("total");
-    const all = [], queue = []; let idx = 0, loaded = false;
+    let all = [], queue = [], current = null, idx = 0, loaded = false;
     setTimeout(() => { loaded = true; }, 2000);
     function show(e) {
+      current = e;
       stage.classList.add("hidden");
-      setTimeout(() => { tagEl.innerHTML = e.isNew ? '<div class="new-tag">Just in</div>' : ""; quoteEl.textContent = `“${e.text}”`; e.isNew = false; stage.classList.remove("hidden"); }, 400);
+      setTimeout(() => {
+        if (!e) { tagEl.innerHTML = ""; quoteEl.textContent = "Scan the QR code to drop the first confession…"; }
+        else { tagEl.innerHTML = e.isNew ? '<div class="new-tag">Just in</div>' : ""; quoteEl.textContent = `“${e.text}”`; e.isNew = false; }
+        stage.classList.remove("hidden");
+      }, 400);
     }
     const db = getDatabase(initializeApp(firebaseConfig));
-    onChildAdded(ref(db, "confessions"), (s) => {
+    const confessionsRef = ref(db, "confessions");
+    onChildAdded(confessionsRef, (s) => {
       const d = s.val(); if (!d || !d.text) return;
-      const e = { text: String(d.text), isNew: loaded }; all.push(e); totalEl.textContent = all.length;
+      const e = { key: s.key, text: String(d.text), isNew: loaded }; all.push(e); totalEl.textContent = all.length;
       if (loaded) { queue.push(e); show(queue.shift()); } else if (all.length === 1) show(e);
     }, (err) => { quoteEl.textContent = "Database error: " + err.message; });
+    onChildRemoved(confessionsRef, (s) => {
+      all = all.filter((e) => e.key !== s.key);
+      queue = queue.filter((e) => e.key !== s.key);
+      totalEl.textContent = all.length;
+      if (idx >= all.length) idx = 0;
+      if (current && current.key === s.key) show(queue.length ? queue.shift() : (all[idx] || null));
+    });
     setInterval(() => { if (!all.length) return; if (queue.length) show(queue.shift()); else { idx = (idx + 1) % all.length; show(all[idx]); } }, 7000);
   </script>
 </body>
