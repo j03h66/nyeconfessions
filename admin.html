@@ -12,14 +12,11 @@
     .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
     .top h1 { margin-bottom: 0; }
     .card { background: #161616; border: 1px solid #262626; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
-    .pending { border-color: #8ace00; }
     input { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #2a2a2a; background: #0d0d0d; color: #f2f2f2; font-size: 0.95rem; outline: none; }
     input:focus { border-color: #666; }
     button { padding: 10px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.88rem; }
     .primary { background: #f2f2f2; color: #0d0d0d; width: 100%; padding: 12px; }
-    .actions { display: flex; gap: 8px; flex-shrink: 0; }
-    .ok { background: #8ace00; color: #0d0d0d; padding: 6px 12px; font-size: 0.82rem; }
-    .del { background: #262626; color: #e56b6f; border: 1px solid #333; padding: 6px 12px; font-size: 0.82rem; }
+    .del { background: #262626; color: #e56b6f; border: 1px solid #333; padding: 6px 12px; font-size: 0.82rem; flex-shrink: 0; }
     .out { background: transparent; color: #888; border: 1px solid #2a2a2a; }
     .item { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: 0.95rem; line-height: 1.4; }
     .err { color: #e56b6f; margin-top: 10px; font-size: 0.85rem; }
@@ -46,7 +43,8 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { getDatabase, ref, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { getDatabase, ref, onValue, remove } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
     const firebaseConfig = {
       apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
       authDomain: "nye-anoyn-confessions.firebaseapp.com",
@@ -56,41 +54,47 @@
       messagingSenderId: "169533534328",
       appId: "1:169533534328:web:a60a84da949c6cc5417d8d"
     };
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getDatabase(app);
-    const loginBox = document.getElementById("loginBox"), panel = document.getElementById("panel"), errEl = document.getElementById("err"), listEl = document.getElementById("list"), countEl = document.getElementById("count");
+    const loginBox = document.getElementById("loginBox");
+    const panel = document.getElementById("panel");
+    const errEl = document.getElementById("err");
+    const listEl = document.getElementById("list");
+    const countEl = document.getElementById("count");
+
     document.getElementById("loginBtn").onclick = async () => {
       errEl.textContent = "";
       try { await signInWithEmailAndPassword(auth, email.value.trim(), pass.value); }
       catch (e) { errEl.textContent = e.message; }
     };
     document.getElementById("logoutBtn").onclick = () => signOut(auth);
+
     onAuthStateChanged(auth, (user) => {
       if (user) {
-        loginBox.classList.add("hide"); panel.classList.remove("hide");
+        loginBox.classList.add("hide");
+        panel.classList.remove("hide");
         onValue(ref(db, "confessions"), (snap) => {
           listEl.innerHTML = "";
           const data = snap.val() || {}, keys = Object.keys(data).reverse();
           countEl.textContent = keys.length;
           keys.forEach((k) => {
-            const isApproved = data[k]?.approved === true;
-            const div = document.createElement("div"); div.className = "card item" + (isApproved ? "" : " pending");
-            const txt = document.createElement("span"); txt.textContent = data[k]?.text || "";
-            const actions = document.createElement("div"); actions.className = "actions";
-            if (!isApproved) {
-              const ok = document.createElement("button"); ok.className = "ok"; ok.textContent = "Approve";
-              ok.onclick = () => update(ref(db, "confessions/" + k), { approved: true });
-              actions.appendChild(ok);
-            }
-            const btn = document.createElement("button"); btn.className = "del"; btn.textContent = "Delete";
+            const div = document.createElement("div");
+            div.className = "card item";
+            const txt = document.createElement("span");
+            txt.textContent = data[k]?.text || "";
+            const btn = document.createElement("button");
+            btn.className = "del";
+            btn.textContent = "Delete";
             btn.onclick = () => remove(ref(db, "confessions/" + k));
-            actions.appendChild(btn);
-            div.append(txt, actions); listEl.appendChild(div);
+            div.append(txt, btn);
+            listEl.appendChild(div);
           });
         });
       } else {
-        panel.classList.add("hide"); loginBox.classList.remove("hide");
+        panel.classList.add("hide");
+        loginBox.classList.remove("hide");
       }
     });
   </script>
