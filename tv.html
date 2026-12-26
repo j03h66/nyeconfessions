@@ -3,13 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Anonymous Confessions — Display</title>
+  <title>Send a message</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { height: 100vh; width: 100vw; overflow: hidden; background: #0d0d0d; color: #f2f2f2; font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; padding: 7vw; text-align: center; }
-    .header { position: fixed; top: 36px; left: 48px; right: 48px; display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; letter-spacing: 0.1em; text-transform: uppercase; color: #aaa; font-weight: 500; }
-    .footer-note { position: fixed; bottom: 38px; left: 48px; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: #666; }
+    .header { position: fixed; top: 36px; left: 48px; right: 48px; display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; letter-spacing: 0.08em; text-transform: uppercase; color: #888; font-weight: 500; }
     #stage { max-width: 78vw; transition: opacity 0.45s ease; }
     #stage.hidden { opacity: 0; }
     #quote { font-size: clamp(2rem, 4.6vw, 4.2rem); line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; word-wrap: break-word; }
@@ -19,10 +18,9 @@
   </style>
 </head>
 <body>
-  <div class="header"><div>Anonymous Confessions</div><div><span id="total">0</span></div></div>
-  <div id="stage"><div id="tag"></div><div id="quote">Scan the code to submit an anonymous confession.</div></div>
-  <div class="footer-note">No names · No logins · 100% anonymous</div>
-  <div class="qr-box"><div id="qrcode"></div><div class="qr-label">Submit anonymously</div></div>
+  <div class="header"><div>Send a message</div><div><span id="total">0</span></div></div>
+  <div id="stage"><div id="tag"></div><div id="quote">Send a message.</div></div>
+  <div class="qr-box"><div id="qrcode"></div><div class="qr-label">Send a message</div></div>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import { getDatabase, ref, onChildAdded, onChildRemoved } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
@@ -44,7 +42,7 @@
       current = e;
       stage.classList.add("hidden");
       setTimeout(() => {
-        if (!e) { tagEl.innerHTML = ""; quoteEl.textContent = "Scan the code to submit an anonymous confession."; }
+        if (!e) { tagEl.innerHTML = ""; quoteEl.textContent = "Send a message."; }
         else { tagEl.innerHTML = e.isNew ? '<div class="new-tag">New</div>' : ""; quoteEl.textContent = e.text; e.isNew = false; }
         stage.classList.remove("hidden");
       }, 450);
