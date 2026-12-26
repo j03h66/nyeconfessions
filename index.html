@@ -26,14 +26,15 @@
     <p class="sub">Messages appear on the main screen. Completely anonymous — no names or logins.</p>
     <textarea id="confession" maxlength="220" placeholder="Write something..."></textarea>
     <div class="meta"><span id="count">0</span>/220</div>
-    <button id="sendBtn">Send</button>
+    <button id="sendBtn" disabled>Connecting...</button>
     <div id="status" class="status"></div>
   </div>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getDatabase, ref, push, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { getDatabase, ref, push, update, get, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-    const COOLDOWN_MS = 30000; // 30 seconds between messages per device
+    const COOLDOWN_MS = 30000; // 30 seconds between messages (enforced server-side)
 
     const firebaseConfig = {
       apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
@@ -45,50 +46,89 @@
       appId: "1:169533534328:web:a60a84da949c6cc5417d8d"
     };
 
-    const db = getDatabase(initializeApp(firebaseConfig));
-    const confessionsRef = ref(db, "confessions");
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
     const input = document.getElementById("confession");
     const count = document.getElementById("count");
     const btn = document.getElementById("sendBtn");
     const status = document.getElementById("status");
+
+    let currentUid = null;
+    let lastSentAt = Number(localStorage.getItem("lastSentAt") || 0);
+    let cooldownTimer = null;
 
     input.addEventListener("input", () => {
       count.textContent = input.value.length;
     });
 
     function getRemainingCooldown() {
-      const last = Number(localStorage.getItem("lastSentAt") || 0);
-      return Math.max(0, COOLDOWN_MS - (Date.now() - last));
+      return Math.max(0, COOLDOWN_MS - (Date.now() - lastSentAt));
     }
 
-    function updateCooldownUI() {
-      const remaining = getRemainingCooldown();
-      if (remaining > 0) {
-        btn.disabled = true;
-        btn.textContent = `Wait ${Math.ceil(remaining / 1000)}s`;
-        return true;
+    function startCooldownUI() {
+      if (cooldownTimer) clearInterval(cooldownTimer);
+      const tick = () => {
+        const remaining = getRemainingCooldown();
+        if (remaining > 0) {
+          btn.disabled = true;
+          btn.textContent = `Wait ${Math.ceil(remaining / 1000)}s`;
+          return true;
+        }
+        btn.disabled = !currentUid;
+        btn.textContent = currentUid ? "Send" : "Connecting...";
+        return false;
+      };
+      if (tick()) {
+        cooldownTimer = setInterval(() => {
+          if (!tick()) {
+            clearInterval(cooldownTimer);
+            cooldownTimer = null;
+          }
+        }, 500);
       }
-      btn.disabled = false;
-      btn.textContent = "Send";
-      return false;
     }
 
-    if (getRemainingCooldown() > 0) {
-      updateCooldownUI();
-      const timer = setInterval(() => {
-        if (!updateCooldownUI()) clearInterval(timer);
-      }, 500);
-    }
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        currentUid = user.uid;
+        try {
+          const snap = await get(ref(db, `rateLimits/${user.uid}`));
+          if (snap.exists()) {
+            lastSentAt = Math.max(lastSentAt, Number(snap.val()) || 0);
+            localStorage.setItem("lastSentAt", String(lastSentAt));
+          }
+        } catch (err) {
+          console.warn("Could not read rate limit:", err);
+        }
+        startCooldownUI();
+      } else {
+        try {
+          await signInAnonymously(auth);
+        } catch (err) {
+          console.error("Anonymous auth failed:", err);
+          status.textContent = "Unable to connect. Refresh the page.";
+          status.className = "status error";
+          btn.textContent = "Unavailable";
+        }
+      }
+    });
 
     btn.addEventListener("click", async () => {
       const text = input.value.trim();
+      if (!currentUid) {
+        status.textContent = "Still connecting. Try again in a moment.";
+        status.className = "status error";
+        return;
+      }
       if (!text) {
         status.textContent = "Write something first.";
         status.className = "status error";
         return;
       }
       if (getRemainingCooldown() > 0) {
-        updateCooldownUI();
+        startCooldownUI();
         return;
       }
 
@@ -97,25 +137,35 @@
       status.className = "status";
 
       try {
-        await push(confessionsRef, {
+        const newKey = push(ref(db, "confessions")).key;
+        const updates = {};
+        updates[`confessions/${newKey}`] = {
           text,
-          createdAt: serverTimestamp()
-        });
+          createdAt: serverTimestamp(),
+          uid: currentUid
+        };
+        updates[`rateLimits/${currentUid}`] = serverTimestamp();
 
-        localStorage.setItem("lastSentAt", String(Date.now()));
+        await update(ref(db), updates);
+
+        lastSentAt = Date.now();
+        localStorage.setItem("lastSentAt", String(lastSentAt));
         input.value = "";
         count.textContent = "0";
         status.textContent = "Sent.";
-
-        updateCooldownUI();
-        const timer = setInterval(() => {
-          if (!updateCooldownUI()) clearInterval(timer);
-        }, 500);
+        startCooldownUI();
       } catch (err) {
         console.error(err);
-        status.textContent = "Failed to send. Try again.";
-        status.className = "status error";
-        btn.disabled = false;
+        if (err && String(err.message).toLowerCase().includes("permission_denied")) {
+          status.textContent = "Please wait 30 seconds before sending again.";
+          status.className = "status error";
+          lastSentAt = Date.now();
+          startCooldownUI();
+        } else {
+          status.textContent = "Failed to send. Try again.";
+          status.className = "status error";
+          btn.disabled = false;
+        }
       }
     });
   </script>
