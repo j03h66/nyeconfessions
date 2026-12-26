@@ -9,15 +9,18 @@
     body { min-height: 100vh; padding: 28px 20px; background: #0d0d0d; color: #f2f2f2; font-family: system-ui, -apple-system, sans-serif; }
     .wrap { max-width: 560px; margin: 0 auto; }
     h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 18px; }
-    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 18px; }
     .top h1 { margin-bottom: 0; }
+    .top-actions { display: flex; gap: 8px; }
     .card { background: #161616; border: 1px solid #262626; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
     input { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #2a2a2a; background: #0d0d0d; color: #f2f2f2; font-size: 0.95rem; outline: none; }
     input:focus { border-color: #666; }
     button { padding: 10px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.88rem; }
     .primary { background: #f2f2f2; color: #0d0d0d; width: 100%; padding: 12px; }
     .del { background: #262626; color: #e56b6f; border: 1px solid #333; padding: 6px 12px; font-size: 0.82rem; flex-shrink: 0; }
-    .out { background: transparent; color: #888; border: 1px solid #2a2a2a; }
+    .del-all { background: #3b1c1d; color: #ff8589; border: 1px solid #5c2a2c; padding: 8px 12px; font-size: 0.82rem; }
+    .del-all:disabled { opacity: 0.4; cursor: not-allowed; }
+    .out { background: transparent; color: #888; border: 1px solid #2a2a2a; padding: 8px 12px; font-size: 0.82rem; }
     .item { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: 0.95rem; line-height: 1.4; }
     .err { color: #e56b6f; margin-top: 10px; font-size: 0.85rem; }
     .hide { display: none; }
@@ -35,7 +38,10 @@
     <div id="panel" class="hide">
       <div class="top">
         <h1>Entries (<span id="count">0</span>)</h1>
-        <button id="logoutBtn" class="out">Sign out</button>
+        <div class="top-actions">
+          <button id="deleteAllBtn" class="del-all hide">Delete all</button>
+          <button id="logoutBtn" class="out">Sign out</button>
+        </div>
       </div>
       <div id="list"></div>
     </div>
@@ -43,7 +49,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { getDatabase, ref, onValue, remove } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { getDatabase, ref, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
@@ -63,13 +69,32 @@
     const errEl = document.getElementById("err");
     const listEl = document.getElementById("list");
     const countEl = document.getElementById("count");
+    const deleteAllBtn = document.getElementById("deleteAllBtn");
+
+    let currentKeys = [];
 
     document.getElementById("loginBtn").onclick = async () => {
       errEl.textContent = "";
       try { await signInWithEmailAndPassword(auth, email.value.trim(), pass.value); }
       catch (e) { errEl.textContent = e.message; }
     };
+
     document.getElementById("logoutBtn").onclick = () => signOut(auth);
+
+    deleteAllBtn.onclick = async () => {
+      if (!currentKeys.length) return;
+      if (!confirm(`Delete all ${currentKeys.length} messages? This can't be undone.`)) return;
+      deleteAllBtn.disabled = true;
+      try {
+        const updates = {};
+        currentKeys.forEach((k) => { updates[k] = null; });
+        await update(ref(db, "confessions"), updates);
+      } catch (e) {
+        alert("Failed to delete all: " + e.message);
+      } finally {
+        deleteAllBtn.disabled = false;
+      }
+    };
 
     onAuthStateChanged(auth, (user) => {
       if (user) {
@@ -77,9 +102,11 @@
         panel.classList.remove("hide");
         onValue(ref(db, "confessions"), (snap) => {
           listEl.innerHTML = "";
-          const data = snap.val() || {}, keys = Object.keys(data).reverse();
-          countEl.textContent = keys.length;
-          keys.forEach((k) => {
+          const data = snap.val() || {};
+          currentKeys = Object.keys(data).reverse();
+          countEl.textContent = currentKeys.length;
+          deleteAllBtn.classList.toggle("hide", currentKeys.length === 0);
+          currentKeys.forEach((k) => {
             const div = document.createElement("div");
             div.className = "card item";
             const txt = document.createElement("span");
