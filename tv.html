@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>Your New Year's Messages</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -65,7 +66,6 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       text-shadow: 0 4px 20px rgba(212, 175, 55, 0.25);
-      font-family: system-ui, -apple-system, sans-serif;
       animation: shimmer 5s infinite linear;
       background-size: 200% auto;
     }
@@ -122,19 +122,17 @@
       color: #fffdf5;
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
     }
-
     #quote.medium {
       font-size: clamp(1.7rem, 3.2vw, 2.8rem);
       line-height: 1.35;
     }
-
     #quote.long {
       font-size: clamp(1.3rem, 2.3vw, 2.1rem);
       line-height: 1.35;
     }
 
     .new-tag {
-      display: inline-block;
+      display: none;
       margin-bottom: 18px;
       font-size: 0.85rem;
       letter-spacing: 0.15em;
@@ -145,6 +143,9 @@
       border-radius: 999px;
       font-weight: 800;
       box-shadow: 0 3px 12px rgba(212, 175, 55, 0.4);
+    }
+    .new-tag.visible {
+      display: inline-block;
     }
 
     .qr-box {
@@ -180,7 +181,7 @@
     <div class="count-badge"><span id="total">0</span></div>
 
     <div id="stage">
-      <div id="tag"></div>
+      <div id="tag" class="new-tag">New</div>
       <div id="quote">Send a message.</div>
     </div>
 
@@ -221,11 +222,11 @@
       stage.classList.add("hidden");
       setTimeout(() => {
         if (!e) {
-          tagEl.innerHTML = "";
+          tagEl.classList.remove("visible");
           quoteEl.textContent = "Send a message.";
           quoteEl.className = "";
         } else {
-          tagEl.innerHTML = e.isNew ? '<div class="new-tag">New</div>' : "";
+          tagEl.classList.toggle("visible", Boolean(e.isNew));
           quoteEl.textContent = e.text;
           const len = e.text.length;
           quoteEl.className = len > 130 ? "long" : len > 60 ? "medium" : "";
@@ -240,9 +241,9 @@
       const data = snap.val() || {};
       const next = [];
       for (const [k, d] of Object.entries(data)) {
-        if (d && d.text) {
+        if (d && typeof d.text === "string" && d.text.trim().length > 0) {
           const isNew = loaded && !known.has(k);
-          const item = { key: k, text: String(d.text), isNew };
+          const item = { key: k, text: d.text.slice(0, 220), isNew };
           next.push(item);
           if (isNew) queue.push(item);
           known.add(k);
@@ -250,7 +251,7 @@
       }
       all = next;
       queue = queue.filter((q) => all.some((a) => a.key === q.key));
-      totalEl.textContent = all.length;
+      totalEl.textContent = String(all.length);
       if (idx >= all.length) idx = 0;
       if (!loaded) {
         loaded = true;
@@ -260,8 +261,8 @@
       } else if (current && !all.some((a) => a.key === current.key)) {
         show(all[idx] || null);
       }
-    }, (err) => {
-      quoteEl.textContent = "Error: " + err.message;
+    }, () => {
+      quoteEl.textContent = "Connection error. Retrying...";
     });
 
     setInterval(() => {
@@ -323,8 +324,7 @@
       ];
       const count = Math.floor(Math.random() * 40) + 40;
       for (let i = 0; i < count; i++) {
-        const color = colors[Math.floor(Math.random() * colors.length)];
-        particles.push(new Particle(x, y, color));
+        particles.push(new Particle(x, y, colors[Math.floor(Math.random() * colors.length)]));
       }
     }
 
