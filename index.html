@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NYE Anonymous Confessions</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at top, #1f1b38 0%, #09080f 70%);
+      color: #f8f5e9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(245, 197, 66, 0.25);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    h1 {
+      font-size: 1.7rem;
+      text-align: center;
+      color: #f5c542;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+    .sub {
+      text-align: center;
+      font-size: 0.92rem;
+      color: #b9b3c9;
+      margin-bottom: 22px;
+    }
+    textarea {
+      width: 100%;
+      height: 140px;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(0, 0, 0, 0.4);
+      color: #fff;
+      font-size: 1rem;
+      resize: none;
+      outline: none;
+    }
+    textarea:focus {
+      border-color: #f5c542;
+    }
+    .meta {
+      display: flex;
+      justify-content: flex-end;
+      font-size: 0.8rem;
+      color: #8f88a3;
+      margin: 6px 0 16px;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #f5c542, #e09f1f);
+      color: #14110b;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status {
+      text-align: center;
+      margin-top: 14px;
+      min-height: 22px;
+      font-size: 0.92rem;
+      color: #7ee787;
+    }
+    .status.error { color: #ff7b72; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🥂 Midnight Confessions</h1>
+    <p class="sub">100% anonymous. It’ll flash up on the big screen.</p>
+
+    <textarea id="confession" maxlength="220" placeholder="Confess something from this year..."></textarea>
+    <div class="meta"><span id="count">0</span>/220</div>
+
+    <button id="sendBtn">Send Anonymously</button>
+    <div id="status" class="status"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getDatabase, ref, push, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+    // ⬇️ PASTE YOUR firebaseConfig HERE ⬇️
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT-default-rtdb.region.firebasedatabase.app",
+      projectId: "YOUR_PROJECT",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const confessionsRef = ref(db, "confessions");
+
+    const input = document.getElementById("confession");
+    const count = document.getElementById("count");
+    const btn = document.getElementById("sendBtn");
+    const status = document.getElementById("status");
+
+    input.addEventListener("input", () => {
+      count.textContent = input.value.length;
+    });
+
+    btn.addEventListener("click", async () => {
+      const text = input.value.trim();
+      if (!text) {
+        status.textContent = "Write something first!";
+        status.className = "status error";
+        return;
+      }
+
+      btn.disabled = true;
+      status.textContent = "Sending...";
+      status.className = "status";
+
+      try {
+        await push(confessionsRef, {
+          text,
+          createdAt: serverTimestamp()
+        });
+        input.value = "";
+        count.textContent = "0";
+        status.textContent = "Sent! Watch the screen 👀";
+      } catch (err) {
+        console.error(err);
+        status.textContent = "Couldn't send — check connection and try again.";
+        status.className = "status error";
+      } finally {
+        setTimeout(() => { btn.disabled = false; }, 2500);
+      }
+    });
+  </script>
+</body>
+</html>
