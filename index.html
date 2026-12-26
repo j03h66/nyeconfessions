@@ -3,29 +3,38 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Your messages...</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <title>Send a message</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { height: 100vh; width: 100vw; overflow: hidden; background: #8ace00; color: #0d0d0d; font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; padding: 14vh 7vw 7vw; text-align: center; }
-    .title { position: fixed; top: 32px; left: 0; right: 0; text-align: center; font-size: clamp(2.8rem, 6vw, 5.5rem); font-weight: 900; letter-spacing: -0.03em; color: #0d0d0d; pointer-events: none; }
-    .count { position: fixed; top: 44px; right: 48px; font-size: 0.95rem; font-weight: 600; color: rgba(13, 13, 13, 0.55); }
-    #stage { max-width: 78vw; transition: opacity 0.45s ease; }
-    #stage.hidden { opacity: 0; }
-    #quote { font-size: clamp(2rem, 4.6vw, 4.2rem); line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; word-wrap: break-word; }
-    .new-tag { display: inline-block; margin-bottom: 20px; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: #0d0d0d; border: 1.5px solid rgba(13, 13, 13, 0.4); padding: 4px 12px; border-radius: 999px; font-weight: 600; }
-    .qr-box { position: fixed; bottom: 32px; right: 40px; background: #fff; padding: 10px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    .qr-label { color: #0d0d0d; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: #0d0d0d; color: #f2f2f2; font-family: system-ui, -apple-system, sans-serif; }
+    .card { width: 100%; max-width: 420px; }
+    h1 { font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .sub { font-size: 0.9rem; color: #888; line-height: 1.45; margin-bottom: 20px; }
+    textarea { width: 100%; height: 140px; padding: 14px; border-radius: 10px; border: 1px solid #2a2a2a; background: #161616; color: #f2f2f2; font-size: 1rem; font-family: inherit; resize: none; outline: none; }
+    textarea:focus { border-color: #666; }
+    .meta { display: flex; justify-content: flex-end; font-size: 0.78rem; color: #666; margin: 8px 0 16px; }
+    button { width: 100%; padding: 13px; border: none; border-radius: 10px; background: #f2f2f2; color: #0d0d0d; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .status { margin-top: 14px; min-height: 20px; font-size: 0.88rem; color: #888; }
+    .status.error { color: #e56b6f; }
   </style>
 </head>
 <body>
-  <div class="title">Your messages...</div>
-  <div class="count"><span id="total">0</span></div>
-  <div id="stage"><div id="tag"></div><div id="quote">Send a message.</div></div>
-  <div class="qr-box"><div id="qrcode"></div><div class="qr-label">Send a message</div></div>
+  <div class="card">
+    <h1>Send a message</h1>
+    <p class="sub">Messages appear on the main screen. Completely anonymous — no names or logins.</p>
+    <textarea id="confession" maxlength="220" placeholder="Write something..."></textarea>
+    <div class="meta"><span id="count">0</span>/220</div>
+    <button id="sendBtn">Send</button>
+    <div id="status" class="status"></div>
+  </div>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { getDatabase, ref, push, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+    const COOLDOWN_MS = 30000; // 30 seconds between messages per device
+
     const firebaseConfig = {
       apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
       authDomain: "nye-anoyn-confessions.firebaseapp.com",
@@ -35,14 +44,80 @@
       messagingSenderId: "169533534328",
       appId: "1:169533534328:web:a60a84da949c6cc5417d8d"
     };
-    const AUTO_APPROVE_MS = 20000;
-    const guestUrl = new URL("index.html", window.location.href).href;
-    if (typeof QRCode !== "undefined") new QRCode(document.getElementById("qrcode"), { text: guestUrl, width: 112, height: 112 });
-    const stage = document.getElementById("stage"), quoteEl = document.getElementById("quote"), tagEl = document.getElementById("tag"), totalEl = document.getElementById("total");
-    let all = [], queue = [], known = new Set(), firstSeen = new Map(), lastData = {}, current = null, idx = 0, loaded = false;
-    function show(e) {
-      current = e;
-      stage.classList.add("hidden");
-      setTimeout(() => {
-        if (!e) { tagEl.innerHTML = ""; quoteEl.textContent = "Send a message."; }
-        else { tagEl.innerHTML = e.isNew ? '<div class="new-tag">New</div>' : ""; quoteEl.textContent = e.text; e
+
+    const db = getDatabase(initializeApp(firebaseConfig));
+    const confessionsRef = ref(db, "confessions");
+    const input = document.getElementById("confession");
+    const count = document.getElementById("count");
+    const btn = document.getElementById("sendBtn");
+    const status = document.getElementById("status");
+
+    input.addEventListener("input", () => {
+      count.textContent = input.value.length;
+    });
+
+    function getRemainingCooldown() {
+      const last = Number(localStorage.getItem("lastSentAt") || 0);
+      return Math.max(0, COOLDOWN_MS - (Date.now() - last));
+    }
+
+    function updateCooldownUI() {
+      const remaining = getRemainingCooldown();
+      if (remaining > 0) {
+        btn.disabled = true;
+        btn.textContent = `Wait ${Math.ceil(remaining / 1000)}s`;
+        return true;
+      }
+      btn.disabled = false;
+      btn.textContent = "Send";
+      return false;
+    }
+
+    if (getRemainingCooldown() > 0) {
+      updateCooldownUI();
+      const timer = setInterval(() => {
+        if (!updateCooldownUI()) clearInterval(timer);
+      }, 500);
+    }
+
+    btn.addEventListener("click", async () => {
+      const text = input.value.trim();
+      if (!text) {
+        status.textContent = "Write something first.";
+        status.className = "status error";
+        return;
+      }
+      if (getRemainingCooldown() > 0) {
+        updateCooldownUI();
+        return;
+      }
+
+      btn.disabled = true;
+      status.textContent = "Sending...";
+      status.className = "status";
+
+      try {
+        await push(confessionsRef, {
+          text,
+          createdAt: serverTimestamp()
+        });
+
+        localStorage.setItem("lastSentAt", String(Date.now()));
+        input.value = "";
+        count.textContent = "0";
+        status.textContent = "Sent.";
+
+        updateCooldownUI();
+        const timer = setInterval(() => {
+          if (!updateCooldownUI()) clearInterval(timer);
+        }, 500);
+      } catch (err) {
+        console.error(err);
+        status.textContent = "Failed to send. Try again.";
+        status.className = "status error";
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
