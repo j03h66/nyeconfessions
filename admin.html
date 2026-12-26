@@ -3,48 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NYE Confessions — Admin</title>
+  <title>Confessions</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { min-height: 100vh; padding: 20px; background: #0d0b16; color: #f8f5e9; font-family: system-ui, sans-serif; }
-    .wrap { max-width: 600px; margin: 0 auto; }
-    h1 { color: #f5c542; font-size: 1.5rem; margin-bottom: 16px; }
-    .card { background: rgba(255,255,255,0.06); border: 1px solid rgba(245,197,66,0.25); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
-    input { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.4); color: #fff; font-size: 1rem; }
-    button { padding: 10px 16px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 0.95rem; }
-    .gold { background: #f5c542; color: #14110b; width: 100%; }
-    .del { background: #d94646; color: #fff; padding: 6px 12px; font-size: 0.85rem; }
-    .out { background: rgba(255,255,255,0.12); color: #fff; }
-    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .err { color: #ff7b72; margin-top: 8px; font-size: 0.9rem; }
-    .hide { display: none; }
+    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: #0d0d0d; color: #f2f2f2; font-family: system-ui, -apple-system, sans-serif; }
+    .card { width: 100%; max-width: 420px; }
+    h1 { font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .sub { font-size: 0.9rem; color: #888; margin-bottom: 24px; }
+    textarea { width: 100%; height: 140px; padding: 14px; border-radius: 10px; border: 1px solid #2a2a2a; background: #161616; color: #f2f2f2; font-size: 1rem; font-family: inherit; resize: none; outline: none; }
+    textarea:focus { border-color: #666; }
+    .meta { display: flex; justify-content: flex-end; font-size: 0.78rem; color: #666; margin: 8px 0 16px; }
+    button { width: 100%; padding: 13px; border: none; border-radius: 10px; background: #f2f2f2; color: #0d0d0d; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .status { margin-top: 14px; min-height: 20px; font-size: 0.88rem; color: #888; }
+    .status.error { color: #e56b6f; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div id="loginBox" class="card">
-      <h1>Admin Login</h1>
-      <input id="email" type="email" placeholder="Admin email" />
-      <input id="pass" type="password" placeholder="Password" />
-      <button id="loginBtn" class="gold">Sign In</button>
-      <div id="err" class="err"></div>
-    </div>
-
-    <div id="panel" class="hide">
-      <div class="top">
-        <h1>Moderation Panel (<span id="count">0</span>)</h1>
-        <button id="logoutBtn" class="out">Sign Out</button>
-      </div>
-      <div id="list"></div>
-    </div>
+  <div class="card">
+    <h1>Confessions</h1>
+    <p class="sub">Anonymous. Shows up on the screen.</p>
+    <textarea id="confession" maxlength="220" placeholder="Write something..."></textarea>
+    <div class="meta"><span id="count">0</span>/220</div>
+    <button id="sendBtn">Submit</button>
+    <div id="status" class="status"></div>
   </div>
-
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { getDatabase, ref, onValue, remove } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-
+    import { getDatabase, ref, push, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     const firebaseConfig = {
       apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
       authDomain: "nye-anoyn-confessions.firebaseapp.com",
@@ -54,53 +41,21 @@
       messagingSenderId: "169533534328",
       appId: "1:169533534328:web:a60a84da949c6cc5417d8d"
     };
-
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
-
-    const loginBox = document.getElementById("loginBox");
-    const panel = document.getElementById("panel");
-    const errEl = document.getElementById("err");
-    const listEl = document.getElementById("list");
-    const countEl = document.getElementById("count");
-
-    document.getElementById("loginBtn").onclick = async () => {
-      errEl.textContent = "";
+    const db = getDatabase(initializeApp(firebaseConfig));
+    const confessionsRef = ref(db, "confessions");
+    const input = document.getElementById("confession"), count = document.getElementById("count"), btn = document.getElementById("sendBtn"), status = document.getElementById("status");
+    input.addEventListener("input", () => { count.textContent = input.value.length; });
+    btn.addEventListener("click", async () => {
+      const text = input.value.trim();
+      if (!text) { status.textContent = "Write something first."; status.className = "status error"; return; }
+      btn.disabled = true; status.textContent = "Sending..."; status.className = "status";
       try {
-        await signInWithEmailAndPassword(auth, email.value.trim(), pass.value);
-      } catch (e) {
-        errEl.textContent = "Login failed: " + e.message;
-      }
-    };
-
-    document.getElementById("logoutBtn").onclick = () => signOut(auth);
-
-    onAuthStateChanged(auth, (user) => {
-      if (user) {
-        loginBox.classList.add("hide");
-        panel.classList.remove("hide");
-        onValue(ref(db, "confessions"), (snap) => {
-          listEl.innerHTML = "";
-          const data = snap.val() || {};
-          const keys = Object.keys(data).reverse();
-          countEl.textContent = keys.length;
-          keys.forEach((k) => {
-            const div = document.createElement("div");
-            div.className = "card item";
-            const txt = document.createElement("span");
-            txt.textContent = data[k]?.text || "";
-            const btn = document.createElement("button");
-            btn.className = "del";
-            btn.textContent = "Delete";
-            btn.onclick = () => remove(ref(db, "confessions/" + k));
-            div.append(txt, btn);
-            listEl.appendChild(div);
-          });
-        });
-      } else {
-        panel.classList.add("hide");
-        loginBox.classList.remove("hide");
+        await push(confessionsRef, { text, createdAt: serverTimestamp() });
+        input.value = ""; count.textContent = "0"; status.textContent = "Submitted.";
+      } catch (err) {
+        console.error(err); status.textContent = "Failed to send. Try again."; status.className = "status error";
+      } finally {
+        setTimeout(() => { btn.disabled = false; }, 2500);
       }
     });
   </script>
