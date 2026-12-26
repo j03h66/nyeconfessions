@@ -51,7 +51,7 @@
       btn.disabled = true; status.textContent = "Sending..."; status.className = "status";
       try {
         await push(confessionsRef, { text, createdAt: serverTimestamp(), approved: false });
-        fetch("https://ntfy.sh/YOUR_SECRET_TOPIC", {
+        fetch("https://ntfy.sh/nyepartyadmin66", {
           method: "POST",
           headers: {
             "Title": "New message to approve",
