@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>Send a message</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -34,7 +35,8 @@
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import { getDatabase, ref, push, update, get, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-    const COOLDOWN_MS = 30000; // 30 seconds between messages (enforced server-side)
+    const COOLDOWN_MS = 30000;
+    const MAX_LEN = 220;
 
     const firebaseConfig = {
       apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
@@ -60,15 +62,23 @@
     let cooldownTimer = null;
 
     input.addEventListener("input", () => {
-      count.textContent = input.value.length;
+      count.textContent = String(input.value.length);
     });
 
     function getRemainingCooldown() {
       return Math.max(0, COOLDOWN_MS - (Date.now() - lastSentAt));
     }
 
+    function setStatus(msg, isError = false) {
+      status.textContent = msg;
+      status.className = isError ? "status error" : "status";
+    }
+
     function startCooldownUI() {
-      if (cooldownTimer) clearInterval(cooldownTimer);
+      if (cooldownTimer) {
+        clearInterval(cooldownTimer);
+        cooldownTimer = null;
+      }
       const tick = () => {
         const remaining = getRemainingCooldown();
         if (remaining > 0) {
@@ -99,17 +109,15 @@
             lastSentAt = Math.max(lastSentAt, Number(snap.val()) || 0);
             localStorage.setItem("lastSentAt", String(lastSentAt));
           }
-        } catch (err) {
-          console.warn("Could not read rate limit:", err);
+        } catch {
+          // Non-fatal: server rules still enforce cooldown
         }
         startCooldownUI();
       } else {
         try {
           await signInAnonymously(auth);
-        } catch (err) {
-          console.error("Anonymous auth failed:", err);
-          status.textContent = "Unable to connect. Refresh the page.";
-          status.className = "status error";
+        } catch {
+          setStatus("Unable to connect. Refresh the page.", true);
           btn.textContent = "Unavailable";
         }
       }
@@ -118,13 +126,11 @@
     btn.addEventListener("click", async () => {
       const text = input.value.trim();
       if (!currentUid) {
-        status.textContent = "Still connecting. Try again in a moment.";
-        status.className = "status error";
+        setStatus("Still connecting. Try again in a moment.", true);
         return;
       }
-      if (!text) {
-        status.textContent = "Write something first.";
-        status.className = "status error";
+      if (!text || text.length > MAX_LEN) {
+        setStatus("Write between 1 and 220 characters.", true);
         return;
       }
       if (getRemainingCooldown() > 0) {
@@ -133,18 +139,19 @@
       }
 
       btn.disabled = true;
-      status.textContent = "Sending...";
-      status.className = "status";
+      setStatus("Sending...");
 
       try {
         const newKey = push(ref(db, "confessions")).key;
-        const updates = {};
-        updates[`confessions/${newKey}`] = {
-          text,
-          createdAt: serverTimestamp(),
-          uid: currentUid
+        const updates = {
+          [`confessions/${newKey}`]: {
+            text,
+            createdAt: serverTimestamp(),
+            uid: currentUid
+          },
+          [`rateLimits/${currentUid}`]: serverTimestamp(),
+          globalRateLimit: serverTimestamp()
         };
-        updates[`rateLimits/${currentUid}`] = serverTimestamp();
 
         await update(ref(db), updates);
 
@@ -152,18 +159,15 @@
         localStorage.setItem("lastSentAt", String(lastSentAt));
         input.value = "";
         count.textContent = "0";
-        status.textContent = "Sent.";
+        setStatus("Sent.");
         startCooldownUI();
       } catch (err) {
-        console.error(err);
-        if (err && String(err.message).toLowerCase().includes("permission_denied")) {
-          status.textContent = "Please wait 30 seconds before sending again.";
-          status.className = "status error";
-          lastSentAt = Date.now();
-          startCooldownUI();
+        const msg = String(err?.message || "").toLowerCase();
+        if (msg.includes("permission_denied")) {
+          setStatus("Busy or cooling down. Try again in a moment.", true);
+          btn.disabled = false;
         } else {
-          status.textContent = "Failed to send. Try again.";
-          status.className = "status error";
+          setStatus("Failed to send. Try again.", true);
           btn.disabled = false;
         }
       }
