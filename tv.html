@@ -7,18 +7,18 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { height: 100vh; width: 100vw; overflow: hidden; background: #0d0d0d; color: #f2f2f2; font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; padding: 7vw; text-align: center; }
-    .header { position: fixed; top: 36px; left: 48px; right: 48px; display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; letter-spacing: 0.08em; text-transform: uppercase; color: #888; font-weight: 500; }
+    body { height: 100vh; width: 100vw; overflow: hidden; background: #8ace00; color: #0d0d0d; font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; padding: 7vw; text-align: center; }
+    .header { position: fixed; top: 36px; left: 48px; right: 48px; display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(13, 13, 13, 0.65); font-weight: 600; }
     #stage { max-width: 78vw; transition: opacity 0.45s ease; }
     #stage.hidden { opacity: 0; }
-    #quote { font-size: clamp(2rem, 4.6vw, 4.2rem); line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; word-wrap: break-word; }
-    .new-tag { display: inline-block; margin-bottom: 20px; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: #888; border: 1px solid #333; padding: 4px 12px; border-radius: 999px; }
+    #quote { font-size: clamp(2rem, 4.6vw, 4.2rem); line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; word-wrap: break-word; }
+    .new-tag { display: inline-block; margin-bottom: 20px; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: #0d0d0d; border: 1.5px solid rgba(13, 13, 13, 0.4); padding: 4px 12px; border-radius: 999px; font-weight: 600; }
     .qr-box { position: fixed; bottom: 32px; right: 40px; background: #fff; padding: 10px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
     .qr-label { color: #0d0d0d; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
   </style>
 </head>
 <body>
-  <div class="header"><div>Send a message</div><div><span id="total">0</span></div></div>
+  <div class="header"><div>Your messages...</div><div><span id="total">0</span></div></div>
   <div id="stage"><div id="tag"></div><div id="quote">Send a message.</div></div>
   <div class="qr-box"><div id="qrcode"></div><div class="qr-label">Send a message</div></div>
   <script type="module">
