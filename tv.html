@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Send a message</title>
+  <title>Your messages...</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { height: 100vh; width: 100vw; overflow: hidden; background: #8ace00; color: #0d0d0d; font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; padding: 7vw; text-align: center; }
-    .header { position: fixed; top: 36px; left: 48px; right: 48px; display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(13, 13, 13, 0.65); font-weight: 600; }
+    .title { position: fixed; top: 40px; left: 0; right: 0; text-align: center; font-size: clamp(1.5rem, 2.8vw, 2.5rem); font-weight: 700; letter-spacing: -0.02em; color: #0d0d0d; pointer-events: none; }
+    .count { position: fixed; top: 44px; right: 48px; font-size: 0.95rem; font-weight: 600; color: rgba(13, 13, 13, 0.55); }
     #stage { max-width: 78vw; transition: opacity 0.45s ease; }
     #stage.hidden { opacity: 0; }
     #quote { font-size: clamp(2rem, 4.6vw, 4.2rem); line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; word-wrap: break-word; }
@@ -18,7 +19,8 @@
   </style>
 </head>
 <body>
-  <div class="header"><div>Your messages...</div><div><span id="total">0</span></div></div>
+  <div class="title">Your messages...</div>
+  <div class="count"><span id="total">0</span></div>
   <div id="stage"><div id="tag"></div><div id="quote">Send a message.</div></div>
   <div class="qr-box"><div id="qrcode"></div><div class="qr-label">Send a message</div></div>
   <script type="module">
