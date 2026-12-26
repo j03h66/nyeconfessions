@@ -21,8 +21,7 @@
       text-align: center;
       position: relative;
     }
-    
-    /* Background Fireworks Canvas */
+
     #fireworks {
       position: absolute;
       top: 0;
@@ -33,7 +32,6 @@
       z-index: 1;
     }
 
-    /* Decorative festive sparkles/vibe */
     .decorations {
       position: absolute;
       top: 0; left: 0; width: 100%; height: 100%;
@@ -53,7 +51,6 @@
       height: 100%;
     }
 
-    /* Permanent Bold Title: Silver and Gold metallic gradient */
     .title {
       position: fixed;
       top: 24px;
@@ -93,7 +90,6 @@
       z-index: 4;
     }
 
-    /* Main message display with festive frosted glass frame */
     #stage {
       max-width: 82vw;
       transition: opacity 0.45s ease, transform 0.45s ease;
@@ -133,7 +129,6 @@
       box-shadow: 0 3px 12px rgba(212, 175, 55, 0.4);
     }
 
-    /* QR Code container */
     .qr-box {
       position: fixed;
       bottom: 32px;
@@ -165,12 +160,12 @@
   <div class="ui-container">
     <div class="title">Your New Year's Messages</div>
     <div class="count-badge"><span id="total">0</span></div>
-    
+
     <div id="stage">
       <div id="tag"></div>
       <div id="quote">Send a message.</div>
     </div>
-    
+
     <div class="qr-box">
       <div id="qrcode"></div>
       <div class="qr-label">Send a message</div>
@@ -180,7 +175,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-    
+
     const firebaseConfig = {
       apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
       authDomain: "nye-anoyn-confessions.firebaseapp.com",
@@ -191,7 +186,6 @@
       appId: "1:169533534328:web:a60a84da949c6cc5417d8d"
     };
 
-    const AUTO_APPROVE_MS = 20000;
     const guestUrl = new URL("index.html", window.location.href).href;
     if (typeof QRCode !== "undefined") {
       new QRCode(document.getElementById("qrcode"), { text: guestUrl, width: 104, height: 104 });
@@ -202,7 +196,7 @@
     const tagEl = document.getElementById("tag");
     const totalEl = document.getElementById("total");
 
-    let all = [], queue = [], known = new Set(), firstSeen = new Map(), lastData = {}, current = null, idx = 0, loaded = false;
+    let all = [], queue = [], known = new Set(), current = null, idx = 0, loaded = false;
 
     function show(e) {
       current = e;
@@ -220,14 +214,12 @@
       }, 450);
     }
 
-    function sync() {
-      const now = Date.now();
+    const db = getDatabase(initializeApp(firebaseConfig));
+    onValue(ref(db, "confessions"), (snap) => {
+      const data = snap.val() || {};
       const next = [];
-      for (const [k, d] of Object.entries(lastData)) {
-        if (!d || !d.text) continue;
-        if (!firstSeen.has(k)) firstSeen.set(k, d.createdAt && !loaded ? d.createdAt : now);
-        const expired = now - firstSeen.get(k) >= AUTO_APPROVE_MS;
-        if (d.approved === true || expired) {
+      for (const [k, d] of Object.entries(data)) {
+        if (d && d.text) {
           const isNew = loaded && !known.has(k);
           const item = { key: k, text: String(d.text), isNew };
           next.push(item);
@@ -247,17 +239,10 @@
       } else if (current && !all.some((a) => a.key === current.key)) {
         show(all[idx] || null);
       }
-    }
-
-    const db = getDatabase(initializeApp(firebaseConfig));
-    onValue(ref(db, "confessions"), (snap) => {
-      lastData = snap.val() || {};
-      sync();
     }, (err) => {
       quoteEl.textContent = "Error: " + err.message;
     });
 
-    setInterval(sync, 1000);
     setInterval(() => {
       if (!all.length) return;
       if (queue.length) {
@@ -312,8 +297,8 @@
 
     function createExplosion(x, y) {
       const colors = [
-        "#d4af37", "#ffd700", "#ffec99", "#fffdf0", // Gold & Champagne
-        "#e0e0e0", "#ffffff", "#b0c4de", "#a1a1a1"  // Silver & Platinum
+        "#d4af37", "#ffd700", "#ffec99", "#fffdf0",
+        "#e0e0e0", "#ffffff", "#b0c4de", "#a1a1a1"
       ];
       const count = Math.floor(Math.random() * 40) + 40;
       for (let i = 0; i < count; i++) {
