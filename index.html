@@ -1,177 +1,258 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#120b08">
   <title>Send a message</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: #0d0d0d; color: #f2f2f2; font-family: system-ui, -apple-system, sans-serif; }
-    .card { width: 100%; max-width: 420px; }
-    h1 { font-size: 1.4rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 6px; }
-    .sub { font-size: 0.9rem; color: #888; line-height: 1.45; margin-bottom: 20px; }
-    textarea { width: 100%; height: 140px; padding: 14px; border-radius: 10px; border: 1px solid #2a2a2a; background: #161616; color: #f2f2f2; font-size: 1rem; font-family: inherit; resize: none; outline: none; }
-    textarea:focus { border-color: #666; }
-    .meta { display: flex; justify-content: flex-end; font-size: 0.78rem; color: #666; margin: 8px 0 16px; }
-    button { width: 100%; padding: 13px; border: none; border-radius: 10px; background: #f2f2f2; color: #0d0d0d; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
-    button:hover { opacity: 0.9; }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
-    .status { margin-top: 14px; min-height: 20px; font-size: 0.88rem; color: #888; }
-    .status.error { color: #e56b6f; }
+    :root {
+      --night: #120b08;
+      --glow: #2c1a10;
+      --paper: #f4e8cb;
+      --ink: #1d140c;
+      --gold: #e2b84f;
+      --cream: #f7efdc;
+      --quiet: #b8a88c;
+      --alert: #ffab96;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    html { background: var(--night); }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: max(28px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+      background: radial-gradient(130% 70% at 50% 0%, var(--glow), transparent 70%) no-repeat;
+      color: var(--cream);
+      font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+    main { max-width: 440px; margin: 0 auto; display: grid; gap: 18px; }
+    h1 { font-size: 1.65rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; text-wrap: balance; overflow-wrap: anywhere; }
+
+    .slip {
+      position: relative;
+      background: var(--paper);
+      border-radius: 4px;
+      transform: rotate(-0.7deg);
+      box-shadow: 0 1px 0 #fff8e6 inset, 0 16px 34px rgb(0 0 0 / 0.5);
+    }
+    textarea {
+      display: block;
+      width: 100%;
+      height: 168px;
+      padding: 18px 18px 38px;
+      border: 0;
+      border-radius: 4px;
+      background: none;
+      color: var(--ink);
+      font: 500 1.2rem/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      resize: none;
+    }
+    textarea::placeholder { color: #7d6a4c; }
+    textarea:focus { outline: 3px solid var(--gold); outline-offset: 3px; }
+    .count { position: absolute; right: 16px; bottom: 10px; font-size: 0.85rem; color: #6d5b3f; font-variant-numeric: tabular-nums; pointer-events: none; }
+    .count.over { color: #a3271c; font-weight: 700; }
+
+    button {
+      width: 100%;
+      min-height: 54px;
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--gold);
+      color: var(--ink);
+      font: 700 1.08rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-variant-numeric: tabular-nums;
+      touch-action: manipulation;
+    }
+    button:active { background: #cfa43c; }
+    button:disabled { background: #3a2a1c; color: var(--quiet); }
+    button:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
+
+    #status { min-height: 1.45em; font-weight: 600; }
+    #status.problem { color: var(--alert); }
+    .small { color: var(--quiet); font-size: 0.88rem; }
+
+    .slip.gone { animation: gone 0.7s cubic-bezier(0.5, 0, 0.8, 0.4); }
+    @keyframes gone {
+      60% { transform: translateY(-70vh) rotate(5deg); opacity: 1; }
+      61% { transform: translateY(24px) rotate(-0.7deg); opacity: 0; }
+      100% { transform: rotate(-0.7deg); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) { .slip.gone { animation: none; } }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Send a message</h1>
-    <p class="sub">Messages appear on the main screen. Completely anonymous — no names or logins.</p>
-    <textarea id="confession" maxlength="220" placeholder="Write something..."></textarea>
-    <div class="meta"><span id="count">0</span>/220</div>
-    <button id="sendBtn" disabled>Connecting...</button>
-    <div id="status" class="status"></div>
-  </div>
+  <main>
+    <h1 id="heading">Send a message to the TV</h1>
+    <div class="slip" id="slip">
+      <textarea id="text" aria-labelledby="heading" aria-describedby="count" placeholder="Write something…" enterkeyhint="done"></textarea>
+      <div class="count" id="count">220</div>
+    </div>
+    <button id="send" type="button" disabled>Send to the TV</button>
+    <p id="status" role="status"></p>
+    <p class="small">No names are attached. The host can remove posts.</p>
+  </main>
+
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { getDatabase, ref, push, update, get, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { COOLDOWN_MS, MAX_LENGTH } from "./shared/config.js";
+    import { clean, visibleLength } from "./shared/text.js";
+    import { guest } from "./shared/send.js";
 
-    const COOLDOWN_MS = 30000;
-    const MAX_LEN = 220;
+    const $ = (id) => document.getElementById(id);
+    const box = $("text"), button = $("send"), status = $("status");
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
-      authDomain: "nye-anoyn-confessions.firebaseapp.com",
-      databaseURL: "https://nye-anoyn-confessions-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "nye-anoyn-confessions",
-      storageBucket: "nye-anoyn-confessions.firebasestorage.app",
-      messagingSenderId: "169533534328",
-      appId: "1:169533534328:web:a60a84da949c6cc5417d8d"
+    // Some private windows refuse storage. The page still works without it.
+    const saved = {
+      get(key) { try { return JSON.parse(localStorage.getItem(`wall.${key}`)); } catch { return null; } },
+      set(key, value) { try { localStorage.setItem(`wall.${key}`, JSON.stringify(value)); } catch {} }
     };
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
+    let settings = {};
+    let settingsAt = 0;
+    let sentAt = saved.get("sentAt") ?? 0;
+    let pending = null;    // { id, text, unsure, startedAt }: the message being sent
+    let sending = false;
+    let retry = null;
+    let retryDelay = 2000;
 
-    const input = document.getElementById("confession");
-    const count = document.getElementById("count");
-    const btn = document.getElementById("sendBtn");
-    const status = document.getElementById("status");
-
-    let currentUid = null;
-    let lastSentAt = Number(localStorage.getItem("lastSentAt") || 0);
-    let cooldownTimer = null;
-
-    input.addEventListener("input", () => {
-      count.textContent = String(input.value.length);
-    });
-
-    function getRemainingCooldown() {
-      return Math.max(0, COOLDOWN_MS - (Date.now() - lastSentAt));
+    const say = (message, problem = false) => {
+      status.textContent = message;
+      status.classList.toggle("problem", problem);
+    };
+    function cooldown() {
+      // A phone clock that was put back must not lock anyone out.
+      if (sentAt > Date.now()) sentAt = 0;
+      return Math.max(0, sentAt + COOLDOWN_MS - Date.now());
     }
 
-    function setStatus(msg, isError = false) {
-      status.textContent = msg;
-      status.className = isError ? "status error" : "status";
+    function draw() {
+      const left = MAX_LENGTH - visibleLength(clean(box.value));
+      $("count").textContent = left;
+      $("count").classList.toggle("over", left < 0);
+      $("heading").textContent = clean(settings.prompt) || "Send a message to the TV";
+      box.readOnly = Boolean(pending);
+
+      const wait = Math.ceil(cooldown() / 1000);
+      const busy = Boolean(pending);
+      button.disabled = busy || settings.closed === true || wait > 0 || left < 0 || left === MAX_LENGTH;
+      button.textContent =
+        busy ? "Sending…" :
+        settings.closed === true ? "Posting is closed for now" :
+        wait > 0 ? `Send another in ${wait}s` :
+        left < 0 ? "Too long" : "Send to the TV";
     }
 
-    function startCooldownUI() {
-      if (cooldownTimer) {
-        clearInterval(cooldownTimer);
-        cooldownTimer = null;
-      }
-      const tick = () => {
-        const remaining = getRemainingCooldown();
-        if (remaining > 0) {
-          btn.disabled = true;
-          btn.textContent = `Wait ${Math.ceil(remaining / 1000)}s`;
-          return true;
-        }
-        btn.disabled = !currentUid;
-        btn.textContent = currentUid ? "Send" : "Connecting...";
-        return false;
-      };
-      if (tick()) {
-        cooldownTimer = setInterval(() => {
-          if (!tick()) {
-            clearInterval(cooldownTimer);
-            cooldownTimer = null;
-          }
-        }, 500);
-      }
-    }
-
-    onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        currentUid = user.uid;
-        try {
-          const snap = await get(ref(db, `rateLimits/${user.uid}`));
-          if (snap.exists()) {
-            lastSentAt = Math.max(lastSentAt, Number(snap.val()) || 0);
-            localStorage.setItem("lastSentAt", String(lastSentAt));
-          }
-        } catch {
-          // Non-fatal: server rules still enforce cooldown
-        }
-        startCooldownUI();
-      } else {
-        try {
-          await signInAnonymously(auth);
-        } catch {
-          setStatus("Unable to connect. Refresh the page.", true);
-          btn.textContent = "Unavailable";
-        }
-      }
-    });
-
-    btn.addEventListener("click", async () => {
-      const text = input.value.trim();
-      if (!currentUid) {
-        setStatus("Still connecting. Try again in a moment.", true);
-        return;
-      }
-      if (!text || text.length > MAX_LEN) {
-        setStatus("Write between 1 and 220 characters.", true);
-        return;
-      }
-      if (getRemainingCooldown() > 0) {
-        startCooldownUI();
-        return;
-      }
-
-      btn.disabled = true;
-      setStatus("Sending...");
-
+    // true if Firebase answered. Without an answer, keep what we had.
+    async function loadSettings() {
+      let answered = false;
       try {
-        const newKey = push(ref(db, "confessions")).key;
-        const updates = {
-          [`confessions/${newKey}`]: {
-            text,
-            createdAt: serverTimestamp(),
-            uid: currentUid
-          },
-          [`rateLimits/${currentUid}`]: serverTimestamp(),
-          globalRateLimit: serverTimestamp()
-        };
+        settings = await guest.getSettings();
+        settingsAt = Date.now();
+        answered = true;
+      } catch { /* no signal */ }
+      draw();
+      return answered;
+    }
 
-        await update(ref(db), updates);
+    function newId() {
+      if (crypto.randomUUID) return crypto.randomUUID();
+      return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
 
-        lastSentAt = Date.now();
-        localStorage.setItem("lastSentAt", String(lastSentAt));
-        input.value = "";
-        count.textContent = "0";
-        setStatus("Sent.");
-        startCooldownUI();
-      } catch (err) {
-        const msg = String(err?.message || "").toLowerCase();
-        if (msg.includes("permission_denied")) {
-          setStatus("Busy or cooling down. Try again in a moment.", true);
-          btn.disabled = false;
-        } else {
-          setStatus("Failed to send. Try again.", true);
-          btn.disabled = false;
-        }
+    async function attempt() {
+      if (!pending || sending) return;
+      clearTimeout(retry);
+      sending = true;
+      try {
+        const accepted = await guest.send(pending.id, pending.text);
+        if (accepted) return delivered();
+        if (!await loadSettings()) throw new Error("no answer");
+        // Closed: an earlier attempt may or may not have arrived. Keep its ID,
+        // so sending the same words again can't post them twice.
+        if (settings.closed === true) return stop("Posting is closed for now. Your message is still here.");
+        // Refused although posting is open, after an attempt that got no
+        // answer: that first attempt did arrive.
+        if (pending.unsure) return delivered();
+        stop("That didn't go through. Try again.");
+      } catch {
+        pending.unsure = true;
+        saved.set("pending", pending);
+        say("No signal. Still trying…", true);
+        retry = setTimeout(attempt, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 30000);
+      } finally {
+        sending = false;
+        draw();
       }
+    }
+
+    function delivered() {
+      sentAt = Date.now();
+      saved.set("sentAt", sentAt);
+      pending = null;
+      saved.set("pending", null);
+      saved.set("draft", "");
+      saved.set("unsure", null);
+      box.value = "";
+      say("It's in the queue for the TV.");
+      $("slip").classList.remove("gone");
+      void $("slip").offsetWidth;
+      $("slip").classList.add("gone");
+      loadSettings();
+    }
+
+    function stop(message) {
+      saved.set("unsure", pending.unsure ? { id: pending.id, text: pending.text } : null);
+      pending = null;
+      saved.set("pending", null);
+      say(message, true);
+    }
+
+    button.addEventListener("click", () => {
+      const text = clean(box.value);
+      if (!text || pending) return;
+      const before = saved.get("unsure");
+      const again = before?.text === text;
+      pending = { id: again ? before.id : newId(), text, unsure: again, startedAt: Date.now() };
+      saved.set("pending", pending);
+      retryDelay = 2000;
+      say("");
+      draw();
+      attempt();
     });
+
+    box.addEventListener("input", () => {
+      saved.set("draft", box.value);
+      if (!sending) say("");
+      draw();
+    });
+    addEventListener("online", () => { attempt(); loadSettings(); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      attempt();
+      if (Date.now() - settingsAt > 60000) loadSettings();
+    });
+    setInterval(draw, 500);
+    // Nobody should have to refresh to find out posting is open again.
+    setInterval(() => { if (settings.closed === true && !document.hidden) loadSettings(); }, 20000);
+
+    // Pick up where a closed or refreshed page left off.
+    box.value = saved.get("draft") ?? "";
+    const unfinished = saved.get("pending");
+    if (unfinished?.text) {
+      box.value = unfinished.text;
+      if (Date.now() - unfinished.startedAt < 10 * 60000) {
+        pending = { ...unfinished, unsure: true };
+        attempt();
+      } else {
+        saved.set("pending", null);
+      }
+    }
+    draw();
+    loadSettings();
   </script>
+  <noscript><p style="text-align:center">This page needs JavaScript turned on.</p></noscript>
 </body>
 </html>

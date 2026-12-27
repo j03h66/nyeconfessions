@@ -1,355 +1,503 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
   <title>Your New Year's Messages</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Jost:wght@500;700&family=Young+Serif&display=swap">
+  <!-- qrcode.js 1.0.0, MIT licence, github.com/davidshimjs/qrcodejs. Kept here so the QR code never depends on another site. -->
+  <script src="shared/qrcode.min.js" defer></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      height: 100vh;
-      width: 100vw;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 30%, #1a1610 0%, #060503 100%);
-      color: #fffdf2;
-      font-family: system-ui, -apple-system, sans-serif;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16vh 7vw 10vh;
-      text-align: center;
-      position: relative;
-    }
+    /* One unit is 1% of a 16:9 screen's width, so 1080p and 4K look the same. */
+    :root { --u: min(1vw, 1.7778vh); --paper: #f4e8cb; --ink: #1d140c; --gold: #e2b84f; --cream: #f7efdc; --stamp: #a3271c; }
+    * { box-sizing: border-box; margin: 0; }
+    [hidden] { display: none !important; }
+    html, body { height: 100%; overflow: hidden; background: #000; }
+    body { color: var(--cream); font-size: calc(1.3 * var(--u)); line-height: 1.25; cursor: none; }
+    #sky { position: fixed; inset: 0; width: 100%; height: 100%; }
 
-    #fireworks {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 1;
+    .screen {
+      position: fixed; inset: 0; margin: auto;
+      width: calc(100 * var(--u)); height: calc(56.25 * var(--u));
+      padding: calc(2.4 * var(--u)) calc(4 * var(--u));
+      display: grid;
+      grid-template: calc(7 * var(--u)) 1fr / 1fr calc(21 * var(--u));
+      row-gap: calc(1.4 * var(--u));
+      column-gap: calc(3.4 * var(--u));
+      transition: opacity 0.6s;
     }
+    .finale-on .screen { opacity: 0; }
 
-    .decorations {
-      position: absolute;
-      top: 0; left: 0; width: 100%; height: 100%;
-      pointer-events: none;
-      z-index: 2;
-      background: radial-gradient(circle at 50% 10%, rgba(212, 175, 55, 0.08) 0%, transparent 60%);
-    }
+    header { display: flex; flex-direction: column; justify-content: center; gap: calc(0.3 * var(--u)); min-width: 0; }
+    .title { font-size: calc(3 * var(--u)); line-height: 1.1; font-weight: 700; color: var(--gold); }
+    .title:has(+ #prompt:not([hidden])) { font-size: calc(1.6 * var(--u)); }
+    #prompt { font-size: calc(3 * var(--u)); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #soon { align-self: center; justify-self: center; text-align: center; font-size: calc(1.4 * var(--u)); }
+    #soon b { display: block; font-size: calc(3.4 * var(--u)); line-height: 1; font-variant-numeric: tabular-nums; color: var(--gold); }
 
-    .ui-container {
-      position: relative;
-      z-index: 3;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      height: 100%;
-    }
+    #stage { position: relative; min-width: 0; min-height: 0; }
+    .set { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1.4 * var(--u)); }
+    .card { position: relative; max-width: 100%; }
+    .text { width: max-content; max-width: 100%; text-wrap: balance; overflow-wrap: normal; }
+    .text.break { overflow-wrap: anywhere; }
+    .tag { display: none; }
+    .new .tag { display: block; }
+    .invite p + p { font-size: calc(2.1 * var(--u)); line-height: 1.35; margin-top: calc(1.4 * var(--u)); }
+    .invite .text { font-size: calc(5.6 * var(--u)); line-height: 1.08; }
 
-    .title {
-      position: fixed;
-      top: 24px;
-      left: 0;
-      right: 0;
-      text-align: center;
-      font-size: clamp(2.2rem, 5.2vw, 4.8rem);
-      font-weight: 900;
-      letter-spacing: -0.01em;
-      text-transform: uppercase;
-      background: linear-gradient(135deg, #ffffff 0%, #e0e0e0 25%, #d4af37 50%, #f3e5ab 75%, #ffffff 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      text-shadow: 0 4px 20px rgba(212, 175, 55, 0.25);
-      animation: shimmer 5s infinite linear;
-      background-size: 200% auto;
-    }
+    aside { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: calc(1.1 * var(--u)); }
+    .qr { width: calc(20.4 * var(--u)); padding: calc(1.9 * var(--u)); background: #fff8e6; }
+    .qr img, .qr canvas { display: block; width: 100% !important; height: auto !important; image-rendering: pixelated; }
+    .cta { font-size: calc(2 * var(--u)); font-weight: 700; line-height: 1.15; text-wrap: balance; }
+    #address { font-size: calc(1.4 * var(--u)); line-height: 1.2; color: #d8c8a8; overflow-wrap: anywhere; }
+    #total { font-size: calc(1.4 * var(--u)); color: var(--gold); font-variant-numeric: tabular-nums; min-height: 1.3em; }
 
-    @keyframes shimmer {
-      0% { background-position: 0% 50%; }
-      100% { background-position: 200% 50%; }
-    }
+    #finale { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; color: var(--cream); }
+    #finale .big { font-size: calc(38 * var(--u)); line-height: 1; font-variant-numeric: tabular-nums; }
+    #finale.party .big { font-size: calc(12 * var(--u)); line-height: 1; max-width: calc(84 * var(--u)); text-wrap: balance; }
 
-    .count-badge {
-      position: fixed;
-      top: 36px;
-      right: 48px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(212, 175, 55, 0.35);
-      padding: 6px 16px;
-      border-radius: 999px;
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #f3e5ab;
-      box-shadow: 0 2px 12px rgba(212, 175, 55, 0.15);
-      z-index: 4;
-    }
+    #offline { position: fixed; left: calc(1.2 * var(--u)); bottom: calc(1.2 * var(--u)); width: calc(0.8 * var(--u)); height: calc(0.8 * var(--u)); border-radius: 50%; background: #ff7a5c; }
+    #gate { position: fixed; inset: 0; display: grid; place-content: center; gap: 18px; padding: 24px; text-align: center; background: #120b08; font: 20px/1.45 system-ui, sans-serif; cursor: auto; }
+    #gate a { color: var(--gold); font-weight: 700; }
+    #gate h1 { font-size: 28px; }
 
-    #stage {
-      max-width: 74vw;
-      max-height: 58vh;
-      overflow: hidden;
-      transition: opacity 0.45s ease, transform 0.45s ease;
-      background: rgba(13, 11, 7, 0.65);
-      backdrop-filter: blur(8px);
-      border: 1.5px solid rgba(212, 175, 55, 0.3);
-      padding: 4vh 5vw;
-      border-radius: 28px;
-      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6), 0 0 30px rgba(212, 175, 55, 0.1);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-    }
-    #stage.hidden {
-      opacity: 0;
-      transform: scale(0.97);
-    }
+    .in { animation: in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 0.14s); }
+    .out { animation: out 0.35s ease-in forwards; }
+    @keyframes in { from { opacity: 0; transform: translateY(calc(2 * var(--u))); } }
+    @keyframes out { to { opacity: 0; } }
 
-    #quote {
-      width: 100%;
-      font-size: clamp(2.2rem, 4.4vw, 4rem);
-      line-height: 1.3;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-      color: #fffdf5;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    /* ---------- Look 1: slips. Notes pulled out of a hat. ---------- */
+    [data-look="slips"] { font-family: "Young Serif", Georgia, serif; }
+    [data-look="slips"] body { background: radial-gradient(90% 90% at 38% 55%, #38200f 0%, #1a0f09 55%, #0b0604 100%); }
+    [data-look="slips"] :is(.title, .cta, #total) { font-weight: 400; }
+    [data-look="slips"] .card {
+      background: linear-gradient(178deg, #faf0d8, var(--paper) 60%, #eadbb6); color: var(--ink);
+      padding: calc(3.4 * var(--u)) calc(4 * var(--u));
+      border-radius: calc(0.25 * var(--u));
+      rotate: var(--tilt, -1deg);
+      box-shadow: 0 calc(1.6 * var(--u)) calc(3.4 * var(--u)) rgb(0 0 0 / 0.55);
     }
-    #quote.medium {
-      font-size: clamp(1.7rem, 3.2vw, 2.8rem);
-      line-height: 1.35;
+    [data-look="slips"] .trio .card { padding: calc(1.5 * var(--u)) calc(2.6 * var(--u)); }
+    [data-look="slips"] .text { line-height: 1.2; }
+    [data-look="slips"] .tag {
+      position: absolute; right: calc(-1.4 * var(--u)); top: calc(-1.7 * var(--u)); rotate: 7deg;
+      padding: calc(0.35 * var(--u)) calc(1.3 * var(--u)) calc(0.5 * var(--u));
+      background: var(--stamp); color: #fff3dc; font-size: calc(2 * var(--u)); border-radius: calc(0.25 * var(--u));
     }
-    #quote.long {
-      font-size: clamp(1.3rem, 2.3vw, 2.1rem);
-      line-height: 1.35;
-    }
+    [data-look="slips"] .qr { rotate: 1.2deg; border-radius: calc(0.25 * var(--u)); box-shadow: 0 calc(1 * var(--u)) calc(2.4 * var(--u)) rgb(0 0 0 / 0.5); }
+    [data-look="slips"] .in { animation-name: drop; }
+    [data-look="slips"] .out { animation-name: slide; }
+    @keyframes drop { from { opacity: 0; transform: translateY(calc(-26 * var(--u))) rotate(-7deg); } }
+    @keyframes slide { to { opacity: 0; transform: translateY(calc(14 * var(--u))) rotate(4deg); } }
 
-    .new-tag {
-      display: none;
-      margin-bottom: 18px;
-      font-size: 0.85rem;
-      letter-spacing: 0.15em;
-      text-transform: uppercase;
-      color: #0d0d0d;
-      background: linear-gradient(135deg, #f3e5ab, #d4af37);
-      padding: 5px 16px;
-      border-radius: 999px;
-      font-weight: 800;
-      box-shadow: 0 3px 12px rgba(212, 175, 55, 0.4);
+    /* ---------- Look 2: gilt. A gold frame, closest to the original. ---------- */
+    [data-look="gilt"] { font-family: "Jost", "Century Gothic", sans-serif; font-weight: 500; }
+    [data-look="gilt"] body { background: radial-gradient(80% 80% at 38% 45%, #211a0d 0%, #0c0a06 60%, #050402 100%); }
+    [data-look="gilt"] .set { inset: 0; }
+    [data-look="gilt"] .card {
+      width: 100%; flex: 1; display: grid; place-items: center; text-align: center;
+      padding: calc(4 * var(--u)) calc(5 * var(--u));
+      border: calc(0.16 * var(--u)) solid var(--gold);
+      outline: calc(0.08 * var(--u)) solid rgb(226 184 79 / 0.6); outline-offset: calc(-0.95 * var(--u));
+      background: rgb(20 15 7 / 0.72);
     }
-    .new-tag.visible {
-      display: inline-block;
+    [data-look="gilt"] .trio .card { padding: calc(1.6 * var(--u)) calc(4 * var(--u)); }
+    [data-look="gilt"] .text { line-height: 1.22; }
+    [data-look="gilt"] .tag {
+      position: absolute; top: 0; left: 50%; translate: -50% -50%;
+      padding: calc(0.3 * var(--u)) calc(1.8 * var(--u)); background: var(--gold); color: #171003; font-size: calc(1.7 * var(--u)); font-weight: 700;
     }
+    [data-look="gilt"] .invite { align-content: center; }
+    [data-look="gilt"] .qr { border: calc(0.3 * var(--u)) solid var(--gold); }
 
-    .qr-box {
-      position: fixed;
-      bottom: 32px;
-      right: 40px;
-      background: #ffffff;
-      padding: 12px;
-      border-radius: 16px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      border: 2px solid #d4af37;
-      box-shadow: 0 6px 24px rgba(212, 175, 55, 0.25);
-      z-index: 4;
-    }
-    .qr-label {
-      color: #111;
-      font-size: 0.72rem;
-      font-weight: 800;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-    }
+    /* ---------- Look 3: marquee. As big as it goes. New ones turn gold. ---------- */
+    [data-look="marquee"] { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 600; }
+    [data-look="marquee"] body { background: #070605; }
+    [data-look="marquee"] .title { font-weight: 600; }
+    [data-look="marquee"] .set { align-items: stretch; justify-content: stretch; }
+    [data-look="marquee"] .card { flex: 1; display: flex; flex-direction: column; justify-content: center; color: var(--gold); padding: calc(2 * var(--u)) 0; border-top: calc(0.2 * var(--u)) solid #5b471d; }
+    [data-look="marquee"] .trio .card { padding-block: calc(1 * var(--u)); }
+    [data-look="marquee"] .text { font-weight: 800; line-height: 0.98; text-transform: uppercase; }
+    [data-look="marquee"] .card.new { background: var(--gold); color: #100b02; border-color: var(--gold); padding-inline: calc(2.6 * var(--u)); }
+    [data-look="marquee"] .tag { position: absolute; right: 0; top: calc(-1.3 * var(--u)); padding: 0 calc(1 * var(--u)); background: var(--cream); color: #100b02; font-size: calc(2 * var(--u)); font-weight: 800; }
+    [data-look="marquee"] .cta { font-size: calc(2.5 * var(--u)); font-weight: 800; }
+
+    @media (prefers-reduced-motion: reduce) { .in, .out { animation-name: none !important; } }
   </style>
+  <script>
+    document.documentElement.dataset.look = new URLSearchParams(location.search).get("look") || "slips";
+  </script>
 </head>
 <body>
-  <canvas id="fireworks"></canvas>
-  <div class="decorations"></div>
+  <canvas id="sky" aria-hidden="true"></canvas>
 
-  <div class="ui-container">
-    <div class="title">Your New Year's Messages</div>
-    <div class="count-badge"><span id="total">0</span></div>
+  <div class="screen">
+    <header>
+      <p class="title">Your New Year's Messages</p>
+      <p id="prompt" hidden></p>
+    </header>
+    <p id="soon" hidden>Midnight in <b></b></p>
+    <main id="stage" style="grid-row: 2; grid-column: 1"></main>
+    <aside style="grid-row: 2; grid-column: 2">
+      <div class="qr" id="qr"></div>
+      <p class="cta" id="cta">Scan to send a message</p>
+      <p id="address"></p>
+      <p id="total"></p>
+    </aside>
+  </div>
 
-    <div id="stage">
-      <div id="tag" class="new-tag">New</div>
-      <div id="quote">Send a message.</div>
-    </div>
-
-    <div class="qr-box">
-      <div id="qrcode"></div>
-      <div class="qr-label">Send a message</div>
-    </div>
+  <div id="finale" hidden><p class="big"></p></div>
+  <div id="offline" hidden></div>
+  <div id="gate" hidden>
+    <h1>This screen isn't signed in</h1>
+    <p><a href="admin.html">Sign in on the host page</a>, then come back here.</p>
+    <p id="gateDetail"></p>
   </div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { DEMO, MIDNIGHT } from "./shared/config.js";
+    import { clean } from "./shared/text.js";
+    import { createWall, midnightPhase, PACE } from "./shared/pacing.js";
+    import { openStore } from "./shared/store.js";
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
-      authDomain: "nye-anoyn-confessions.firebaseapp.com",
-      databaseURL: "https://nye-anoyn-confessions-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "nye-anoyn-confessions",
-      storageBucket: "nye-anoyn-confessions.firebasestorage.app",
-      messagingSenderId: "169533534328",
-      appId: "1:169533534328:web:a60a84da949c6cc5417d8d"
-    };
+    const $ = (id) => document.getElementById(id);
+    const root = document.documentElement;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const params = new URLSearchParams(location.search);
+    const wall = createWall();
 
-    const guestUrl = new URL("index.html", window.location.href).href;
-    if (typeof QRCode !== "undefined") {
-      new QRCode(document.getElementById("qrcode"), { text: guestUrl, width: 104, height: 104 });
+    let store, settings = {}, loaded = false, stopWatching = null, target = MIDNIGHT;
+    let showing = null;      // what is on the stage: a show, "hidden", or null
+    let phase = "none";
+
+    // ---------- The stage ----------
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
     }
 
-    const stage = document.getElementById("stage");
-    const quoteEl = document.getElementById("quote");
-    const tagEl = document.getElementById("tag");
-    const totalEl = document.getElementById("total");
+    function messageCard(message, isNew) {
+      const card = el("article", isNew ? "card new" : "card");
+      const text = el("p", "text", clean(message.text));
+      text.dir = "auto";
+      card.append(el("span", "tag", "New"), text);
+      card.dataset.id = message.id;
+      return card;
+    }
 
-    let all = [], queue = [], known = new Set(), current = null, idx = 0, loaded = false;
+    function noticeCard(heading, detail) {
+      const card = el("article", "card invite");
+      const inner = el("div", "");
+      inner.append(el("p", "text", heading), el("p", "", detail));
+      card.append(inner);
+      return card;
+    }
 
-    function show(e) {
-      current = e;
-      stage.classList.add("hidden");
-      setTimeout(() => {
-        if (!e) {
-          tagEl.classList.remove("visible");
-          quoteEl.textContent = "Send a message.";
-          quoteEl.className = "";
+    function putOnStage(cards) {
+      for (const old of $("stage").children) {
+        if (old.classList.contains("out")) continue;
+        old.classList.add("out");
+        setTimeout(() => old.remove(), 400);
+      }
+      const set = el("div", cards.length > 1 ? "set trio" : "set");
+      cards.forEach((card, i) => {
+        card.classList.add("in");
+        card.style.setProperty("--i", i);
+        card.style.setProperty("--tilt", `${[-1.1, 0.8, -0.6][(i + tilt) % 3]}deg`);
+        set.append(card);
+      });
+      tilt += 1;
+      $("stage").append(set);
+      fitAll(set);
+    }
+    let tilt = 0;
+
+    // The biggest text that fits. Words only break when they have to.
+    function fitAll(set) {
+      const cards = [...set.querySelectorAll(".card:not(.invite)")];
+      const unit = $("stage").clientWidth / 68;
+      const gaps = 1.4 * unit * (cards.length - 1);
+      for (const card of cards) {
+        const text = card.querySelector(".text");
+        const style = getComputedStyle(card);
+        const roomX = $("stage").clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 4;
+        const roomY = ($("stage").clientHeight - gaps) / cards.length - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - unit;
+        const largest = (cards.length > 1 ? 4.6 : root.dataset.look === "marquee" ? 13 : 7) * unit;
+        text.style.maxWidth = `${roomX}px`;
+        text.classList.remove("break");
+        const search = () => {
+          let low = unit, high = largest;
+          const fits = (size) => {
+            text.style.fontSize = `${size}px`;
+            return text.offsetHeight <= roomY && text.scrollWidth <= Math.ceil(roomX) + 1;
+          };
+          if (fits(high)) return high;
+          while (high - low > 0.5) {
+            const middle = (low + high) / 2;
+            if (fits(middle)) low = middle; else high = middle;
+          }
+          fits(low);
+          return low;
+        };
+        if (search() < 3 * unit) { text.classList.add("break"); search(); }
+
+        // Pull the card in to the longest line, so short messages get small slips.
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const lines = [...range.getClientRects()].map((r) => r.width);
+        if (root.dataset.look === "slips" && lines.length) {
+          const tight = Math.ceil(measureWidth(text, range)) + 2;
+          const height = text.offsetHeight;
+          text.style.maxWidth = `${Math.min(roomX, tight)}px`;
+          if (text.offsetHeight > height) text.style.maxWidth = `${roomX}px`;
+        }
+      }
+    }
+
+    // The range covers the widest line. Undo the card's tilt and drop-in motion first.
+    function measureWidth(text, range) {
+      const card = text.closest(".card");
+      const animation = card.style.animation, tiltNow = card.style.rotate;
+      card.style.animation = "none";
+      card.style.rotate = "none";
+      const width = range.getBoundingClientRect().width;
+      card.style.animation = animation;
+      card.style.rotate = tiltNow;
+      return width;
+    }
+
+    const howTo = () => settings.closed === true
+      ? "Posting is closed for now."
+      : "Scan the code with your phone. No names, no sign-up.";
+
+    function render(show) {
+      showing = show;
+      if (show === "hidden") return putOnStage([noticeCard("Back in a moment", settings.closed === true ? "Posting is closed for now." : "You can still scan and send a message.")]);
+      if (show.trimmed) {
+        const left = new Set(show.messages.map((m) => m.id));
+        for (const card of $("stage").querySelectorAll(".set:not(.out) .card")) if (!left.has(card.dataset.id)) card.remove();
+        return;
+      }
+      if (show.kind === "empty") return putOnStage([noticeCard("Be the first to confess", howTo())]);
+      if (show.kind === "invite") return putOnStage([noticeCard(settings.closed === true ? "That's all for now" : "Your turn", howTo())]);
+      putOnStage(show.messages.map((message) => messageCard(message, show.isNew)));
+      if (show.isNew) sky.celebrate();
+    }
+
+    // ---------- Everything that depends on time ----------
+
+    function step() {
+      if (!loaded) return;
+      const now = performance.now();
+      const midnight = midnightPhase(target - store.now());
+      const covered = document.hidden; // another window is on top, or the display is off
+      const finale = midnight.phase === "count" || midnight.phase === "party";
+
+      $("soon").hidden = midnight.phase !== "soon";
+      if (midnight.phase === "soon") $("soon").querySelector("b").textContent = midnight.label;
+
+      if (finale) {
+        if (showing) { wall.interrupt(now); showing = null; }
+        root.classList.add("finale-on");
+        $("finale").hidden = false;
+        $("finale").classList.toggle("party", midnight.phase === "party");
+        const words = midnight.phase === "party" ? "Happy New Year" : midnight.label;
+        const big = $("finale").querySelector(".big");
+        if (big.textContent !== words) big.textContent = words;
+        if (midnight.phase === "party") sky.party();
+      } else {
+        if (phase === "count" || phase === "party") {
+          root.classList.remove("finale-on");
+          $("finale").hidden = true;
+          $("stage").replaceChildren();
+        }
+        if (covered) {
+          // Don't use up new messages while nobody can see them.
+          if (showing && showing !== "hidden") { wall.interrupt(now); showing = null; }
+        } else if (settings.wallHidden === true) {
+          if (showing !== "hidden") { wall.interrupt(now); render("hidden"); }
         } else {
-          tagEl.classList.toggle("visible", Boolean(e.isNew));
-          quoteEl.textContent = e.text;
-          const len = e.text.length;
-          quoteEl.className = len > 130 ? "long" : len > 60 ? "medium" : "";
-          e.isNew = false;
+          if (showing === "hidden") showing = null;
+          const show = wall.tick(now);
+          if (show) render(show);
         }
-        stage.classList.remove("hidden");
-      }, 450);
+      }
+      phase = midnight.phase;
+
+      const waiting = wall.waiting > PACE.busy && !finale;
+      $("total").textContent =
+        waiting ? `${wall.waiting} waiting for their turn` :
+        wall.total >= 15 ? `${wall.total} messages tonight` : "";
     }
 
-    const db = getDatabase(initializeApp(firebaseConfig));
-    onValue(ref(db, "confessions"), (snap) => {
-      const data = snap.val() || {};
-      const next = [];
-      for (const [k, d] of Object.entries(data)) {
-        if (d && typeof d.text === "string" && d.text.trim().length > 0) {
-          const isNew = loaded && !known.has(k);
-          const item = { key: k, text: d.text.slice(0, 220), isNew };
-          next.push(item);
-          if (isNew) queue.push(item);
-          known.add(k);
+    // A long line gets smaller type instead of being cut off.
+    function fitPrompt() {
+      const line = $("prompt");
+      for (let size = 3; size >= 1.5; size -= 0.1) {
+        line.style.fontSize = `calc(${size} * var(--u))`;
+        if (line.scrollWidth <= line.clientWidth) return;
+      }
+    }
+
+    function onData({ messages, settings: latest }) {
+      settings = latest;
+      wall.sync(messages.filter((m) => !m.hidden && clean(m.text)));
+      const prompt = clean(settings.prompt);
+      $("prompt").hidden = !prompt;
+      if ($("prompt").textContent !== prompt) {
+        $("prompt").textContent = prompt;
+        fitPrompt();
+      }
+      $("cta").textContent = settings.closed === true ? "Posting is closed for now" : "Scan to send a message";
+      loaded = true;
+      step();
+    }
+
+    // ---------- Fireworks: short bursts, and nothing runs between them ----------
+
+    const sky = (() => {
+      const canvas = $("sky"), ctx = canvas.getContext("2d");
+      const colours = ["#e2b84f", "#ffd97a", "#fff2cf", "#ff8f5a", "#f7efdc"];
+      let sparks = [], running = false, last = 0, partyAt = 0;
+
+      function size() {
+        canvas.width = Math.min(1280, innerWidth);
+        canvas.height = Math.round(canvas.width * innerHeight / innerWidth);
+      }
+      addEventListener("resize", size);
+      size();
+
+      function burst(x, y, amount) {
+        if (document.hidden || sparks.length > 900) return;
+        const colour = colours[Math.floor(Math.random() * colours.length)];
+        const power = canvas.width / 1280;
+        for (let i = 0; i < amount; i++) {
+          const angle = Math.random() * Math.PI * 2, speed = (1.5 + Math.random() * 7) * power;
+          sparks.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, fade: 0.012 + Math.random() * 0.016, colour });
         }
+        if (!running) { running = true; requestAnimationFrame(frame); }
       }
-      all = next;
-      queue = queue.filter((q) => all.some((a) => a.key === q.key));
-      totalEl.textContent = String(all.length);
-      if (idx >= all.length) idx = 0;
-      if (!loaded) {
-        loaded = true;
-        show(all[0] || null);
-      } else if (queue.length) {
-        show(queue.shift());
-      } else if (current && !all.some((a) => a.key === current.key)) {
-        show(all[idx] || null);
+
+      function frame(time) {
+        if (!sparks.length) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          running = false;
+          return;
+        }
+        requestAnimationFrame(frame);
+        if (time - last < 30) return; // 30 pictures a second is plenty
+        last = time;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.lineWidth = Math.max(1.5, canvas.width / 440);
+        ctx.lineCap = "round";
+        for (const s of sparks) {
+          const fromX = s.x, fromY = s.y;
+          s.x += s.vx; s.y += s.vy;
+          s.vx *= 0.965; s.vy = s.vy * 0.965 + 0.07;
+          s.life -= s.fade;
+          ctx.globalAlpha = Math.max(0, s.life);
+          ctx.strokeStyle = s.colour;
+          ctx.beginPath();
+          ctx.moveTo(fromX - s.vx * 1.5, fromY - s.vy * 1.5);
+          ctx.lineTo(s.x, s.y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        sparks = sparks.filter((s) => s.life > 0);
       }
-    }, () => {
-      quoteEl.textContent = "Connection error. Retrying...";
+
+      const somewhere = (from, to) => from + Math.random() * (to - from);
+      return {
+        celebrate() {
+          if (calm) return;
+          burst(canvas.width * somewhere(0.05, 0.3), canvas.height * somewhere(0.12, 0.35), 60);
+          setTimeout(() => burst(canvas.width * somewhere(0.45, 0.75), canvas.height * somewhere(0.1, 0.3), 60), 350);
+        },
+        party() {
+          const now = performance.now();
+          if (calm || now - partyAt < 500) return;
+          partyAt = now;
+          for (const side of [somewhere(0.05, 0.5), somewhere(0.5, 0.95)]) burst(canvas.width * side, canvas.height * somewhere(0.08, 0.65), 110);
+        },
+        get running() { return running; }
+      };
+    })();
+
+    // ---------- Keeping the screen on ----------
+
+    let wakeLock = null;
+    async function stayAwake() {
+      if (document.visibilityState !== "visible" || (wakeLock && !wakeLock.released)) return;
+      try { wakeLock = await navigator.wakeLock.request("screen"); } catch { /* the laptop's power settings cover it */ }
+    }
+    document.addEventListener("visibilitychange", () => { stayAwake(); if (store) step(); });
+    addEventListener("click", stayAwake);
+    setInterval(stayAwake, 60_000);
+    stayAwake();
+    addEventListener("dblclick", () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else root.requestFullscreen?.().catch(() => {});
     });
 
-    setInterval(() => {
-      if (!all.length) return;
-      if (queue.length) {
-        show(queue.shift());
-      } else {
-        idx = (idx + 1) % all.length;
-        show(all[idx]);
-      }
-    }, 7000);
+    // ---------- Start ----------
 
-    // --- FIREWORKS ANIMATION ---
-    const canvas = document.getElementById("fireworks");
-    const ctx = canvas.getContext("2d");
-    let particles = [];
-
-    function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    window.addEventListener("resize", resize);
-    resize();
-
-    class Particle {
-      constructor(x, y, color) {
-        this.x = x;
-        this.y = y;
-        this.color = color;
-        const angle = Math.random() * Math.PI * 2;
-        const speed = Math.random() * 4 + 1.5;
-        this.vx = Math.cos(angle) * speed;
-        this.vy = Math.sin(angle) * speed;
-        this.alpha = 1;
-        this.decay = Math.random() * 0.012 + 0.008;
-        this.gravity = 0.04;
-      }
-      update() {
-        this.x += this.vx;
-        this.y += this.vy;
-        this.vy += this.gravity;
-        this.alpha -= this.decay;
-      }
-      draw() {
-        ctx.save();
-        ctx.globalAlpha = this.alpha;
-        ctx.fillStyle = this.color;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, Math.random() * 2 + 1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
+    const guestUrl = new URL(DEMO ? "./?demo" : "./", location.href).href;
+    $("address").textContent = guestUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    try {
+      new QRCode($("qr"), { text: guestUrl, width: 640, height: 640, colorDark: "#1d140c", colorLight: "#fff8e6", correctLevel: QRCode.CorrectLevel.M });
+      $("qr").removeAttribute("title");
+    } catch {
+      $("qr").hidden = true; // the address underneath still works
     }
 
-    function createExplosion(x, y) {
-      const colors = [
-        "#d4af37", "#ffd700", "#ffec99", "#fffdf0",
-        "#e0e0e0", "#ffffff", "#b0c4de", "#a1a1a1"
-      ];
-      const count = Math.floor(Math.random() * 40) + 40;
-      for (let i = 0; i < count; i++) {
-        particles.push(new Particle(x, y, colors[Math.floor(Math.random() * colors.length)]));
-      }
+    let resizing;
+    addEventListener("resize", () => {
+      clearTimeout(resizing);
+      resizing = setTimeout(() => { const set = $("stage").querySelector(".set:not(.out)"); if (set) fitAll(set); fitPrompt(); }, 150);
+    });
+
+    // Text is measured, so wait for the typeface, but not forever.
+    const typeface = { slips: '100px "Young Serif"', gilt: '500 100px "Jost"', marquee: '800 100px "Barlow Condensed"' }[root.dataset.look];
+    await Promise.race([document.fonts.load(typeface).catch(() => {}), new Promise((done) => setTimeout(done, 4000))]);
+
+    try {
+      store = await openStore();
+    } catch {
+      $("gate").hidden = false;
+      $("gateDetail").textContent = "Couldn't reach Firebase. Check the Wi-Fi, then refresh this page.";
+      throw new Error("Firebase did not load");
     }
 
-    function loop() {
-      ctx.fillStyle = "rgba(6, 5, 3, 0.2)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // For rehearsals: tv.html?midnight=90 pretends midnight is 90 seconds away.
+    if (params.has("midnight")) target = store.now() + Number(params.get("midnight")) * 1000;
 
-      if (Math.random() < 0.025) {
-        const x = Math.random() * canvas.width;
-        const y = Math.random() * (canvas.height * 0.5) + canvas.height * 0.1;
-        createExplosion(x, y);
-      }
-
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.update();
-        if (p.alpha <= 0) {
-          particles.splice(i, 1);
-        } else {
-          p.draw();
+    let offlineTimer;
+    store.onUser((user) => {
+      stopWatching?.();
+      stopWatching = null;
+      $("gate").hidden = Boolean(user);
+      if (!user) return;
+      stopWatching = store.watch({
+        onData,
+        onConnection(on) {
+          clearTimeout(offlineTimer);
+          if (on) $("offline").hidden = true;
+          else offlineTimer = setTimeout(() => { $("offline").hidden = false; }, 8000);
+        },
+        onDenied() {
+          $("gate").hidden = false;
+          $("gateDetail").textContent = "This login isn't set as the host in the Firebase rules.";
         }
-      }
-      requestAnimationFrame(loop);
-    }
-    loop();
+      });
+    });
+    setInterval(step, 250);
+    window.wallDebug = { wall, sky, step }; // used by the tests
   </script>
 </body>
 </html>

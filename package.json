@@ -1,0 +1,14 @@
+{
+  "name": "party-wall",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/pacing.test.mjs && playwright test",
+    "serve": "node dev/serve.mjs",
+    "shots": "node tests/shots.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "acorn": "^8.19.2"
+  }
+}

@@ -1,129 +1,329 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#120b08">
+  <meta name="robots" content="noindex">
+  <title>Host controls</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { min-height: 100vh; padding: 28px 20px; background: #0d0d0d; color: #f2f2f2; font-family: system-ui, -apple-system, sans-serif; }
-    .wrap { max-width: 560px; margin: 0 auto; }
-    h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 18px; }
-    .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 18px; }
-    .top h1 { margin-bottom: 0; }
-    .top-actions { display: flex; gap: 8px; }
-    .card { background: #161616; border: 1px solid #262626; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
-    input { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #2a2a2a; background: #0d0d0d; color: #f2f2f2; font-size: 0.95rem; outline: none; }
-    input:focus { border-color: #666; }
-    button { padding: 10px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.88rem; }
-    .primary { background: #f2f2f2; color: #0d0d0d; width: 100%; padding: 12px; }
-    .del { background: #262626; color: #e56b6f; border: 1px solid #333; padding: 6px 12px; font-size: 0.82rem; flex-shrink: 0; }
-    .del-all { background: #3b1c1d; color: #ff8589; border: 1px solid #5c2a2c; padding: 8px 12px; font-size: 0.82rem; }
-    .del-all:disabled { opacity: 0.4; cursor: not-allowed; }
-    .out { background: transparent; color: #888; border: 1px solid #2a2a2a; padding: 8px 12px; font-size: 0.82rem; }
-    .item { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: 0.95rem; line-height: 1.4; }
-    .err { color: #e56b6f; margin-top: 10px; font-size: 0.85rem; }
-    .hide { display: none; }
+    :root {
+      --night: #120b08;
+      --panel: #1f1410;
+      --line: #3a2a1f;
+      --cream: #f7efdc;
+      --quiet: #b8a88c;
+      --gold: #e2b84f;
+      --ink: #1d140c;
+      --alert: #ffab96;
+      --stop: #a3271c;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    html { background: var(--night); }
+    body { color: var(--cream); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
+    [hidden] { display: none !important; }
+    .wrap { max-width: 620px; margin: 0 auto; padding: 0 16px max(40px, env(safe-area-inset-bottom)); }
+    h1 { font-size: 1.15rem; font-weight: 700; }
+    h2 { font-size: 1rem; font-weight: 700; margin: 26px 0 10px; }
+    a { color: var(--gold); }
+
+    button, input { font: inherit; }
+    button {
+      min-height: 46px; padding: 10px 14px;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: var(--panel); color: var(--cream);
+      font-weight: 650; touch-action: manipulation;
+    }
+    button:active { background: #2d1e17; }
+    button:disabled { opacity: 0.5; }
+    :is(button, input, a, summary):focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+    button.main { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+    button.danger { color: var(--alert); border-color: #6b2f25; }
+    input {
+      width: 100%; min-height: 48px; padding: 10px 12px;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: #0c0705; color: var(--cream);
+    }
+    label { display: block; font-weight: 650; margin-bottom: 6px; }
+    .hint { color: var(--quiet); font-size: 0.88rem; margin-top: 6px; }
+    .problem { color: var(--alert); font-weight: 600; margin-top: 10px; overflow-wrap: anywhere; }
+
+    #login { padding-top: 48px; display: grid; gap: 16px; }
+
+    /* The controls you need in a hurry never scroll away. */
+    .bar {
+      position: sticky; top: 0; z-index: 2;
+      margin: 0 -16px; padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+      background: var(--night); border-bottom: 1px solid var(--line);
+    }
+    .bar .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    #connection { color: var(--quiet); font-size: 0.88rem; }
+    #connection.problem { margin: 0; color: var(--alert); }
+    .switches { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .switches button { min-height: 58px; line-height: 1.2; }
+    .switches button[aria-pressed="true"] { background: var(--stop); border-color: #d1584b; color: #fff; }
+
+    .field { display: flex; gap: 10px; }
+    .field button { flex: none; }
+
+    #list { list-style: none; padding: 0; }
+    #list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    #list .body { flex: 1; min-width: 0; }
+    #list .words { overflow-wrap: anywhere; }
+    #list .when { color: var(--quiet); font-size: 0.83rem; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    #list li.off .words { color: var(--quiet); text-decoration: line-through; }
+    #list button { flex: none; min-width: 92px; }
+    #none { color: var(--quiet); padding: 14px 0; }
+
+    details { margin-top: 32px; border-top: 1px solid var(--line); }
+    summary { padding: 16px 0; font-weight: 650; }
+    .more { display: grid; gap: 10px; }
+    dialog {
+      width: min(380px, calc(100vw - 32px)); margin: auto; padding: 22px;
+      border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--cream);
+    }
+    dialog::backdrop { background: rgb(0 0 0 / 0.7); }
+    dialog p { margin: 8px 0 18px; }
+    dialog .field button { flex: 1; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div id="loginBox" class="card">
-      <h1>Admin</h1>
-      <input id="email" type="email" placeholder="Email" />
-      <input id="pass" type="password" placeholder="Password" />
-      <button id="loginBtn" class="primary">Sign in</button>
-      <div id="err" class="err"></div>
-    </div>
-    <div id="panel" class="hide">
-      <div class="top">
-        <h1>Entries (<span id="count">0</span>)</h1>
-        <div class="top-actions">
-          <button id="deleteAllBtn" class="del-all hide">Delete all</button>
-          <button id="logoutBtn" class="out">Sign out</button>
+    <form id="login" hidden>
+      <h1>Host sign in</h1>
+      <div><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
+      <div><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+      <button class="main" id="signIn">Sign in</button>
+      <p class="problem" id="loginProblem" role="alert"></p>
+    </form>
+
+    <div id="panel" hidden>
+      <div class="bar">
+        <div class="row"><h1 id="total">Loading…</h1><span id="connection" role="status"></span></div>
+        <div class="switches">
+          <button type="button" id="wallHidden" aria-pressed="false">Hide the wall</button>
+          <button type="button" id="closed" aria-pressed="false">Stop new messages</button>
         </div>
       </div>
-      <div id="list"></div>
+      <p class="problem" id="problem" role="alert"></p>
+
+      <form id="promptForm">
+        <h2><label for="prompt" style="margin:0">Line on the TV</label></h2>
+        <div class="field">
+          <input id="prompt" maxlength="60" placeholder="Worst decision of 2026?" autocomplete="off" enterkeyhint="done">
+          <button class="main" id="savePrompt">Show</button>
+        </div>
+        <p class="hint" id="promptHint">Guests see it above the box too. Leave it empty to show nothing.</p>
+      </form>
+
+      <h2>Messages</h2>
+      <ul id="list"></ul>
+      <p id="none" hidden>Nothing yet. Messages show up here as they arrive.</p>
+
+      <details>
+        <summary>Set up and clear</summary>
+        <div class="more">
+          <p class="hint">On the TV laptop, sign in here first, then open the <a id="tvLink" href="tv.html">TV screen</a>.</p>
+          <button type="button" class="danger" id="deleteAll">Delete all messages</button>
+          <button type="button" id="signOut">Sign out</button>
+        </div>
+      </details>
     </div>
   </div>
+
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h1 id="confirmTitle">Delete all messages?</h1>
+    <p id="confirmText"></p>
+    <form method="dialog" class="field">
+      <button value="no" autofocus>Keep them</button>
+      <button value="yes" class="danger">Delete all</button>
+    </form>
+  </dialog>
+
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { getDatabase, ref, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { DEMO, PROMPT_LENGTH } from "./shared/config.js";
+    import { clean } from "./shared/text.js";
+    import { openStore } from "./shared/store.js";
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyDoDaVAnrd3QyL2LbiUeqx5mjBLNbBjS0g",
-      authDomain: "nye-anoyn-confessions.firebaseapp.com",
-      databaseURL: "https://nye-anoyn-confessions-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "nye-anoyn-confessions",
-      storageBucket: "nye-anoyn-confessions.firebasestorage.app",
-      messagingSenderId: "169533534328",
-      appId: "1:169533534328:web:a60a84da949c6cc5417d8d"
-    };
+    const $ = (id) => document.getElementById(id);
+    const rows = new Map(); // message id -> its row
+    let store, settings = {}, count = 0, stopWatching = null, listMovedAt = -Infinity;
+    let online = false, saving = 0, lastPrompt = null;
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
-    const loginBox = document.getElementById("loginBox");
-    const panel = document.getElementById("panel");
-    const errEl = document.getElementById("err");
-    const listEl = document.getElementById("list");
-    const countEl = document.getElementById("count");
-    const deleteAllBtn = document.getElementById("deleteAllBtn");
+    if (DEMO) $("tvLink").href = "tv.html?demo";
 
-    let currentKeys = [];
-
-    document.getElementById("loginBtn").onclick = async () => {
-      errEl.textContent = "";
-      try { await signInWithEmailAndPassword(auth, email.value.trim(), pass.value); }
-      catch (e) { errEl.textContent = e.message; }
-    };
-
-    document.getElementById("logoutBtn").onclick = () => signOut(auth);
-
-    deleteAllBtn.onclick = async () => {
-      if (!currentKeys.length) return;
-      if (!confirm(`Delete all ${currentKeys.length} messages? This can't be undone.`)) return;
-      deleteAllBtn.disabled = true;
-      try {
-        const updates = {};
-        currentKeys.forEach((k) => { updates[k] = null; });
-        await update(ref(db, "confessions"), updates);
-      } catch (e) {
-        alert("Failed to delete all: " + e.message);
-      } finally {
-        deleteAllBtn.disabled = false;
+    const problem = (message = "") => { $("problem").textContent = message; };
+    // Without signal Firebase would show the change here, leave the TV as it
+    // was, and send it whenever signal came back. So don't start at all.
+    async function run(action) {
+      problem();
+      if (!online) return problem("No signal, so nothing was changed. Try again when it says Live.");
+      const slow = setTimeout(() => problem("This hasn't reached the TV yet. Check your signal."), 4000);
+      saving += 1;
+      showConnection();
+      try { await action(); problem(); }
+      catch { problem("That didn't save. Try again."); }
+      finally {
+        clearTimeout(slow);
+        saving -= 1;
+        showConnection();
       }
-    };
+    }
+    function showConnection() {
+      $("connection").textContent = !online ? "Reconnecting…" : saving ? "Saving…" : "Live";
+      $("connection").classList.toggle("problem", !online);
+    }
 
-    onAuthStateChanged(auth, (user) => {
-      if (user) {
-        loginBox.classList.add("hide");
-        panel.classList.remove("hide");
-        onValue(ref(db, "confessions"), (snap) => {
-          listEl.innerHTML = "";
-          const data = snap.val() || {};
-          currentKeys = Object.keys(data).reverse();
-          countEl.textContent = currentKeys.length;
-          deleteAllBtn.classList.toggle("hide", currentKeys.length === 0);
-          currentKeys.forEach((k) => {
-            const div = document.createElement("div");
-            div.className = "card item";
-            const txt = document.createElement("span");
-            txt.textContent = data[k]?.text || "";
-            const btn = document.createElement("button");
-            btn.className = "del";
-            btn.textContent = "Delete";
-            btn.onclick = () => remove(ref(db, "confessions/" + k));
-            div.append(txt, btn);
-            listEl.appendChild(div);
-          });
-        });
-      } else {
-        panel.classList.add("hide");
-        loginBox.classList.remove("hide");
+    function ago(when) {
+      const minutes = Math.floor((store.now() - when) / 60_000);
+      if (minutes < 1) return "just now";
+      if (minutes < 60) return `${minutes} min ago`;
+      const hours = Math.floor(minutes / 60);
+      return hours < 24 ? `${hours} h ${minutes % 60} min ago` : new Date(when).toLocaleDateString("en-GB");
+    }
+
+    function makeRow(id) {
+      const row = document.createElement("li");
+      const body = document.createElement("div");
+      body.className = "body";
+      const words = document.createElement("div");
+      words.className = "words";
+      words.dir = "auto";
+      const when = document.createElement("div");
+      when.className = "when";
+      const button = document.createElement("button");
+      button.type = "button";
+      body.append(words, when);
+      row.append(body, button);
+      const entry = { row, words, when, button, message: null };
+      button.addEventListener("click", () => {
+        // A message that just arrived pushes the list down under your thumb.
+        if (performance.now() - listMovedAt < 450) return;
+        run(() => entry.message.hidden ? store.unhide(id) : store.hide(id));
+      });
+      return entry;
+    }
+
+    function draw({ messages, settings: latest }) {
+      settings = latest;
+      const newestFirst = [...messages].sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
+      const present = new Set(messages.map((m) => m.id));
+      for (const [id, entry] of rows) if (!present.has(id)) { entry.row.remove(); rows.delete(id); }
+
+      const first = rows.size === 0;
+      newestFirst.forEach((message, position) => {
+        let entry = rows.get(message.id);
+        if (!entry) {
+          entry = makeRow(message.id);
+          rows.set(message.id, entry);
+          if (!first) listMovedAt = performance.now();
+        }
+        entry.message = message;
+        entry.words.textContent = clean(message.text);
+        entry.when.textContent = message.hidden ? `Removed from the TV, ${ago(message.createdAt)}` : ago(message.createdAt);
+        entry.row.classList.toggle("off", message.hidden);
+        entry.button.textContent = message.hidden ? "Undo" : "Remove";
+        if ($("list").children[position] !== entry.row) $("list").insertBefore(entry.row, $("list").children[position] ?? null);
+      });
+
+      count = messages.length;
+      const showing = messages.filter((m) => !m.hidden).length;
+      $("total").textContent = `${showing} ${showing === 1 ? "message" : "messages"} on the wall`;
+      $("none").hidden = count > 0;
+      $("deleteAll").disabled = count === 0;
+
+      setSwitch("wallHidden", "Hide the wall", "Wall hidden. Tap to show");
+      setSwitch("closed", "Stop new messages", "Posting stopped. Tap to open");
+      // Only when it really changed, or each new message would wipe a half-typed line.
+      if ((settings.prompt ?? "") !== lastPrompt) {
+        lastPrompt = settings.prompt ?? "";
+        if (document.activeElement !== $("prompt")) $("prompt").value = lastPrompt;
+      }
+    }
+
+    function setSwitch(name, offLabel, onLabel) {
+      const on = settings[name] === true;
+      $(name).setAttribute("aria-pressed", String(on));
+      $(name).textContent = on ? onLabel : offLabel;
+    }
+
+    for (const name of ["wallHidden", "closed"]) {
+      $(name).addEventListener("click", () => run(() => store.setSettings({ [name]: settings[name] !== true })));
+    }
+
+    $("promptForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const prompt = clean($("prompt").value).slice(0, PROMPT_LENGTH);
+      $("prompt").value = prompt;
+      $("prompt").blur();
+      run(async () => {
+        await store.setSettings({ prompt });
+        $("promptHint").textContent = prompt ? "Showing on the TV now." : "Nothing is showing on the TV now.";
+      });
+    });
+
+    $("deleteAll").addEventListener("click", () => {
+      $("confirmText").textContent = `This deletes ${count === 1 ? "1 message" : `all ${count} messages`} for good. There is no undo.`;
+      $("confirm").returnValue = "no";
+      $("confirm").showModal();
+    });
+    $("confirm").addEventListener("close", () => {
+      if ($("confirm").returnValue === "yes") run(() => store.deleteAll());
+    });
+
+    $("login").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      $("signIn").disabled = true;
+      $("loginProblem").textContent = "";
+      try {
+        await store.signIn($("email").value.trim(), $("password").value);
+        $("password").value = "";
+      } catch (error) {
+        $("loginProblem").textContent = error?.code === "auth/network-request-failed"
+          ? "No signal. Try again in a moment."
+          : error?.code === "auth/too-many-requests"
+            ? "Too many tries. Wait a few minutes."
+            : "That email and password don't match.";
+      } finally {
+        $("signIn").disabled = false;
       }
     });
+    $("signOut").addEventListener("click", () => store.signOut());
+
+    try {
+      store = await openStore();
+    } catch {
+      $("login").hidden = false;
+      $("signIn").disabled = true;
+      $("loginProblem").textContent = "Couldn't reach Firebase. Check your signal and refresh.";
+      throw new Error("Firebase did not load");
+    }
+
+    store.onUser((user) => {
+      stopWatching?.();
+      stopWatching = null;
+      rows.clear();
+      online = false;
+      lastPrompt = null;
+      $("list").replaceChildren();
+      $("login").hidden = Boolean(user);
+      $("panel").hidden = !user;
+      if (!user) return;
+      problem();
+      stopWatching = store.watch({
+        onData: draw,
+        onConnection: (on) => { online = on; showConnection(); },
+        onDenied: () => {
+          $("total").textContent = "No access";
+          problem(`This login isn't set as the host in the Firebase rules. Its User UID is ${user.uid}`);
+        }
+      });
+    });
+    setInterval(() => {
+      for (const { when, message } of rows.values()) {
+        when.textContent = message.hidden ? `Removed from the TV, ${ago(message.createdAt)}` : ago(message.createdAt);
+      }
+    }, 30_000);
   </script>
 </body>
 </html>
