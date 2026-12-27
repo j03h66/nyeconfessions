@@ -1,0 +1,29 @@
+{
+  "rules": {
+    "confessions": {
+      ".read": "auth !== null && auth.uid === 'HOST_UID'",
+      ".write": "auth !== null && auth.uid === 'HOST_UID' && !newData.exists()",
+      ".indexOn": "createdAt",
+      "$id": {
+        ".write": "!data.exists() && newData.exists() && root.child('settings/closed').val() !== true",
+        ".validate": "newData.hasChildren(['text', 'createdAt'])",
+        "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4000" },
+        "createdAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "hidden": {
+      ".read": "auth !== null && auth.uid === 'HOST_UID'",
+      ".write": "auth !== null && auth.uid === 'HOST_UID'",
+      "$id": { ".validate": "newData.val() === true" }
+    },
+    "settings": {
+      ".read": true,
+      ".write": "auth !== null && auth.uid === 'HOST_UID'",
+      "closed": { ".validate": "newData.isBoolean()" },
+      "wallHidden": { ".validate": "newData.isBoolean()" },
+      "prompt": { ".validate": "newData.isString() && newData.val().length <= 60" },
+      "$other": { ".validate": false }
+    }
+  }
+}
